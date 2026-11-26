@@ -58,6 +58,8 @@ struct CommentRow<'a> {
     path: &'a str,
     span: Option<(usize, usize)>,
     changed: bool,
+    /// The lines as they were when it was written.
+    quote: &'a [String],
     text: &'a str,
     at: &'a str,
     done: bool,
@@ -82,7 +84,17 @@ impl CommentRow<'_> {
         } else {
             format!(" ({})", notes.join(", "))
         };
-        format!("- {} {place}{notes}: {}", paint(ID, self.id), self.text)
+        let quote: Vec<String> = self
+            .quote
+            .iter()
+            .map(|l| format!("\n  {}", paint(DIM, format!("> {l}"))))
+            .collect();
+        let quote = quote.concat();
+        format!(
+            "- {} {place}{notes}: {}{quote}",
+            paint(ID, self.id),
+            self.text
+        )
     }
 }
 
@@ -102,6 +114,7 @@ fn locate<'a>(repo: &Repo, comments: &'a [Comment]) -> Result<Vec<CommentRow<'a>
                 path: &c.path,
                 span: loc.as_ref().and_then(|l| l.span),
                 changed: loc.as_ref().is_some_and(|l| !l.intact()),
+                quote: &c.quote,
                 text: &c.text,
                 at: &c.at,
                 done: c.done,

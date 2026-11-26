@@ -6,6 +6,8 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ### Added
 
+- Comments keep the lines they are about, as they were; `comment ls` quotes them under each comment and `--json` gives them as `quote` (GLOSS-6).
+- Comments go into one file per day, `comments/<day>.jsonl`, with their done marks, so a day dealt with can be deleted whole (GLOSS-6).
 - `glossator book export`: proofread state per page, section and run of lines, as JSON for the book (GLOSS-15).
 - Open a page at the cursor's heading: Neovim `<prefix>o` on the site, `<prefix>O` on a local preview (GLOSS-14).
 - Book reading order from `zensical.toml`: `book next|prev|unread`, `status --book`, Neovim `]p`, `[p`, `<prefix>n` (GLOSS-13).

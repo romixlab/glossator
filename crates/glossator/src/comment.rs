@@ -1,9 +1,12 @@
 //! Review comments: notes on a line range for whoever fixes the text, kept on this PC only.
 //!
 //! Comments are not in the repository. Each repository gets a folder under the data folder, named after its root
-//! path, holding `comments.jsonl`: one event per line, a comment added or marked done.
+//! path, holding `comments/<day>.jsonl`: one file per UTC day comments were written on, one event per line, a comment
+//! added (with the lines it is about, as they were) or marked done. A comment's done mark goes into its own day's
+//! file, so a day whose comments are all dealt with can be deleted whole. An older `comments.jsonl` beside the folder
+//! is still read.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -25,6 +28,9 @@ enum Event {
         id: String,
         path: String,
         anchor: Anchor,
+        /// The lines it is about, as they were when it was written.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        quote: Vec<String>,
         text: String,
         at: String,
     },
@@ -44,57 +50,91 @@ pub struct Comment {
     /// The range it is about.
     #[serde(skip)]
     pub anchor: Anchor,
+    /// The lines it is about, as they were when it was written; empty for comments from before quotes.
+    pub quote: Vec<String>,
     /// What to fix.
     pub text: String,
     /// When it was written, RFC 3339 UTC.
     pub at: String,
     /// Marked done.
     pub done: bool,
+    /// The file it is in, where its done mark goes.
+    #[serde(skip)]
+    file: PathBuf,
 }
 
-/// The comments file of `repo`.
+/// The comments folder of `repo`.
 #[must_use]
-fn file_of(repo: &Repo, config: &Config) -> PathBuf {
+fn dir_of(repo: &Repo, config: &Config) -> PathBuf {
     let root = repo.root().to_string_lossy();
     let name = repo
         .root()
         .file_name()
         .map_or_else(|| "root".into(), |n| n.to_string_lossy());
     let tag = &hex(&Sha256::digest(root.as_bytes()))[..ID_HEX];
-    config
-        .data_dir
-        .join("repos")
-        .join(format!("{name}-{tag}"))
-        .join("comments.jsonl")
+    config.data_dir.join("repos").join(format!("{name}-{tag}"))
+}
+
+/// The file of comments written at `at` (RFC 3339 UTC): `comments/2026-11-26.jsonl`.
+fn day_file(dir: &Path, at: &str) -> PathBuf {
+    dir.join("comments")
+        .join(format!("{}.jsonl", at.get(..10).unwrap_or(at)))
+}
+
+/// The files holding comments, oldest first: the older single file, then the days.
+fn files(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+    let days = dir.join("comments");
+    let mut out: Vec<PathBuf> = match std::fs::read_dir(&days) {
+        Ok(entries) => entries
+            .map(|e| e.map(|e| e.path()))
+            .collect::<Result<_, _>>()
+            .map_err(Error::io(&days))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => {
+            return Err(Error::Io {
+                path: days,
+                source: e,
+            });
+        }
+    };
+    out.retain(|p| p.extension().is_some_and(|x| x == "jsonl"));
+    out.sort();
+    out.insert(0, dir.join("comments.jsonl"));
+    Ok(out)
 }
 
 /// Every comment of the repository, oldest first.
 ///
 /// # Errors
 ///
-/// [`Error::Io`] when the file cannot be read, [`Error::Record`] when a line does not parse.
+/// [`Error::Io`] when a file cannot be read, [`Error::Record`] when a line does not parse.
 pub fn all(repo: &Repo, config: &Config) -> Result<Vec<Comment>, Error> {
     let mut out: Vec<Comment> = Vec::new();
-    for event in read_records::<Event>(&file_of(repo, config))? {
-        match event {
-            Event::Add {
-                id,
-                path,
-                anchor,
-                text,
-                at,
-            } => out.push(Comment {
-                id,
-                path,
-                anchor,
-                text,
-                at,
-                done: false,
-            }),
-            Event::Done { id, .. } => out
-                .iter_mut()
-                .filter(|c| c.id == id)
-                .for_each(|c| c.done = true),
+    for file in files(&dir_of(repo, config))? {
+        for event in read_records::<Event>(&file)? {
+            match event {
+                Event::Add {
+                    id,
+                    path,
+                    anchor,
+                    quote,
+                    text,
+                    at,
+                } => out.push(Comment {
+                    id,
+                    path,
+                    anchor,
+                    quote,
+                    text,
+                    at,
+                    done: false,
+                    file: file.clone(),
+                }),
+                Event::Done { id, .. } => out
+                    .iter_mut()
+                    .filter(|c| c.id == id)
+                    .for_each(|c| c.done = true),
+            }
         }
     }
     Ok(out)
@@ -121,21 +161,26 @@ pub fn add(
         format!("{rel}\n{first}-{last}\n{}\n{at}\n{text}", anchor.hash).as_bytes(),
     ))[..ID_HEX]
         .to_owned();
+    let quote = lines[first - 1..last].to_vec();
     let event = Event::Add {
         id: id.clone(),
         path: rel.to_owned(),
         anchor: anchor.clone(),
+        quote: quote.clone(),
         text: text.to_owned(),
         at: at.clone(),
     };
-    append_record(&file_of(repo, config), &event)?;
+    let file = day_file(&dir_of(repo, config), &at);
+    append_record(&file, &event)?;
     Ok(Comment {
         id,
         path: rel.to_owned(),
         anchor,
+        quote,
         text: text.to_owned(),
         at,
         done: false,
+        file,
     })
 }
 
@@ -158,18 +203,18 @@ pub fn done(
             .filter(|c| c.id.starts_with(want.as_str()))
             .collect();
         match hits.as_slice() {
-            [c] => found.push(c.id.clone()),
+            [c] => found.push(*c),
             _ => return Err(Error::NoComment(want.clone())),
         }
     }
-    for id in &found {
+    for c in &found {
         append_record(
-            &file_of(repo, config),
+            &c.file,
             &Event::Done {
-                id: id.clone(),
+                id: c.id.clone(),
                 at: at.round(jiff::Unit::Second).unwrap_or(at).to_string(),
             },
         )?;
     }
-    Ok(found)
+    Ok(found.into_iter().map(|c| c.id.clone()).collect())
 }

@@ -14,7 +14,7 @@ A stamp keeps no copy of the text. It keeps a SHA-256 of the range, a short hash
 
 Stamps live in the repository, in `.glossator/stamps/<path>.jsonl`, and are meant to be committed. Each is signed with SSH (`ssh-keygen -Y sign`, namespace `glossator`). It counts only when its key and name are in `.glossator/allowed_signers`, the format `ssh-keygen` and git use. Your first stamp adds your key there. That file decides whose stamps count, so changes to it deserve a look in review.
 
-Comments stay on your PC, in `$XDG_DATA_HOME/glossator/repos/`. They follow their lines the same way, and `glossator comment ls` prints them as a fix list.
+Comments stay on your PC, in `$XDG_DATA_HOME/glossator/repos/<repo>/comments/`, one file per day (`data_dir` in `~/.config/glossator/config.toml` moves them). Each keeps the lines it is about as they were. They follow their lines the same way, and `glossator comment ls` prints them as a fix list, quoting those lines. A day's file whose comments are all done can be deleted.
 
 ## Command line
 
