@@ -6,7 +6,7 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ### Added
 
-- `glossator book export`: per-page and per-section proofread state and day, and runs of read lines, as JSON for the book (GLOSS-15).
+- `glossator book export`: proofread state per page, section and run of lines, as JSON for the book (GLOSS-15).
 - Open a page at the cursor's heading: Neovim `<prefix>o` on the site, `<prefix>O` on a local preview (GLOSS-14).
 - Book reading order from `zensical.toml`: `book next|prev|unread`, `status --book`, Neovim `]p`, `[p`, `<prefix>n` (GLOSS-13).
 - Neovim statusline and lualine component: file and repository coverage, shown only where glossator is used (GLOSS-9).

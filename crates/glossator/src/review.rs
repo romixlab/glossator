@@ -209,6 +209,17 @@ fn runs(states: &[LineState]) -> Vec<(usize, usize, RunState)> {
     out
 }
 
+/// Day of the newest valid stamp with lines kept whose span `covers` accepts.
+fn newest(marks: &FileMarks, covers: impl Fn((usize, usize)) -> bool) -> Option<String> {
+    marks
+        .stamps
+        .iter()
+        .filter(|s| s.verdict == Verdict::Valid && s.kept > 0 && s.span.is_some_and(&covers))
+        .filter_map(|s| s.at.get(..10))
+        .max()
+        .map(str::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,15 +237,4 @@ mod tests {
         );
         assert_eq!(runs(&[U, B]), []);
     }
-}
-
-/// Day of the newest valid stamp with lines kept whose span `covers` accepts.
-fn newest(marks: &FileMarks, covers: impl Fn((usize, usize)) -> bool) -> Option<String> {
-    marks
-        .stamps
-        .iter()
-        .filter(|s| s.verdict == Verdict::Valid && s.kept > 0 && s.span.is_some_and(&covers))
-        .filter_map(|s| s.at.get(..10))
-        .max()
-        .map(str::to_owned)
 }
