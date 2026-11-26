@@ -416,3 +416,78 @@ fn nvim_book_keys_step_through_pages_and_skip_read_ones() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// A free local port: bound, then let go.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+fn answers(port: u16) -> bool {
+    std::net::TcpStream::connect(("127.0.0.1", port)).is_ok()
+}
+
+#[test]
+fn book_url_points_at_the_site_until_the_preview_answers() {
+    let Some(env) = book_env() else { return };
+    let port = free_port();
+    env.write(
+        "zensical.toml",
+        &format!("[project]\nsite_url = \"https://t.example\"\ndev_addr = \"127.0.0.1:{port}\"\nnav = [\"a.md\", \"c/d.md\"]\n"),
+    );
+    env.write("docs/c/d.md", "# D\n\n## Second part\ntext\n");
+    assert_eq!(
+        env.ok(&["book", "url", "docs/c/d.md", "--line", "4"]),
+        "https://t.example/c/d/#second-part\n"
+    );
+    let _server = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    assert_eq!(
+        env.ok(&["book", "url", "docs/c/d.md"]),
+        format!("http://127.0.0.1:{port}/c/d/\n")
+    );
+}
+
+#[test]
+fn nvim_open_starts_the_preview_opens_it_and_stops_it_on_exit() {
+    let Some(env) = book_env() else { return };
+    if tool_missing("nvim") || tool_missing("python3") {
+        return;
+    }
+    let port = free_port();
+    env.write(
+        "zensical.toml",
+        &format!("[project]\ndev_addr = \"127.0.0.1:{port}\"\nnav = [\"a.md\"]\n"),
+    );
+    env.write("docs/a.md", "# A\n\n## Where it starts\ntext\n");
+    let settings = env.home.join(".config/glossator/config.toml");
+    let preview = format!(
+        "\n[preview]\n\"{}\" = [\"python3\", \"-I\", \"-m\", \"http.server\", \"--bind\", \"127.0.0.1\", \"{port}\"]\n",
+        env.path("").display()
+    );
+    let text = std::fs::read_to_string(&settings).unwrap() + &preview;
+    std::fs::write(&settings, text).unwrap();
+    let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../nvim/tests/open.lua");
+    let out = env
+        .command("nvim")
+        .env("XDG_STATE_HOME", env.home.join(".local/state"))
+        .args(["--headless", "-u", "NONE", "-i", "NONE", "-l"])
+        .arg(&script)
+        .arg(env!("CARGO_BIN_EXE_glossator"))
+        .arg(env.path("docs/a.md"))
+        .arg(format!("http://127.0.0.1:{port}/a/#where-it-starts"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stopped = (0..250).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        !answers(port)
+    });
+    assert!(stopped, "the preview still answers after nvim quit");
+}

@@ -141,6 +141,21 @@ enum BookCmd {
         #[arg(value_hint = clap::ValueHint::FilePath)]
         file: PathBuf,
     },
+    /// Where FILE is shown: the local preview when it answers, else the published site.
+    #[command(
+        after_long_help = "Examples:\n  glossator book url docs/tracks.md\n  glossator book url docs/tracks.md --line 40\n  glossator book url docs/tracks.md --json"
+    )]
+    Url {
+        /// A Markdown page under the docs folder.
+        #[arg(value_hint = clap::ValueHint::FilePath)]
+        file: PathBuf,
+        /// At the heading above this line.
+        #[arg(long)]
+        line: Option<usize>,
+        /// Both addresses, whether the preview answers and the preview command, as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// The next page after FILE, going round to the start, with lines unread or stale.
     #[command(
         after_long_help = "Examples:\n  glossator book unread docs/tracks.md\n  glossator book unread ."

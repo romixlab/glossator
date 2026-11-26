@@ -6,6 +6,7 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ### Added
 
+- Open a page in the browser at the cursor's heading: `book url`, Neovim `<prefix>o`, local preview started on demand (GLOSS-14).
 - Book reading order from `zensical.toml`: `book next|prev|unread`, `status --book`, Neovim `]p`, `[p`, `<prefix>n` (GLOSS-13).
 - Neovim statusline and lualine component: file and repository coverage, shown only where glossator is used (GLOSS-9).
 - `glossator stamp` says to unlock the password manager when the signing key is not in ssh-agent (GLOSS-2).

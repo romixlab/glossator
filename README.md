@@ -27,6 +27,7 @@ glossator status                              # read, stale and unread lines per
 glossator status --book                       # the same for the book's pages, in reading order
 glossator book next docs/tracks.md            # the page after, as the site's Next button; also prev
 glossator book unread docs/tracks.md          # the next page with lines left to review
+glossator book url docs/tracks.md --line 40   # the page on the local preview when it runs, else on the site
 glossator verify                              # every stamp's signature; fails on a bad one
 ```
 
@@ -51,11 +52,14 @@ The plugin in `nvim/` is a thin front end over the command. With lazy.nvim:
 | `v` / `V` | coverage of this file and the repository / the full table |
 | `n` | next page of the book with lines left to review |
 | `b` | coverage of the book in reading order |
+| `o` | open the page in the browser at the heading above the cursor |
 | `]p` / `[p` (no prefix) | next / previous page of the book; `book_keys` changes them, `false` turns them off |
 
 The sign column shows read lines in green and stale lines in yellow. Open comments appear as a blue mark with their text at the line's end. The marks follow unsaved edits. Stamping and commenting need the file saved, since stamps anchor to the saved text.
 
-`require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`, `:GlossatorNext`, `:GlossatorPrev`, `:GlossatorUnread`, `:GlossatorBook`.
+`require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`, `:GlossatorNext`, `:GlossatorPrev`, `:GlossatorUnread`, `:GlossatorBook`, `:GlossatorOpen`.
+
+Opening a page uses the local preview (`zensical serve` at `dev_addr`, default `localhost:8000`) when it answers. When it does not and glossator's settings name a preview command for the repository, the plugin starts it, opens the page once it answers and stops it when Neovim exits. Otherwise the page opens on `site_url`.
 
 ## Settings
 
@@ -64,10 +68,11 @@ The sign column shows read lines in green and stale lines in yellow. Open commen
 | `~/.config/glossator/config.toml` | `reviewer` | git's `user.email` |
 | | `signing_key` | git's `user.signingkey` when it is a path, else `~/.ssh/id_ed25519` |
 | | `data_dir` | `$XDG_DATA_HOME/glossator` |
+| | `[preview]` | none; `"~/git/book" = ["just", "serve"]` per repository |
 | `.glossator/config.toml` | `context_lines` | 3 |
 | | `ignore` | none; `dir/`, `*.ext` or an exact path |
 
-`signing_key` may name a private key, or the `.pub` of a key held by ssh-agent.
+`signing_key` may name a private key, or the `.pub` of a key held by ssh-agent. Preview commands live in your own settings, never in the repository, so a cloned repository cannot choose what runs.
 
 ## Crates
 

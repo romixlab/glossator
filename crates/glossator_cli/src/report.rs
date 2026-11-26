@@ -283,9 +283,43 @@ pub(crate) fn book(out: &mut impl std::io::Write, cmd: BookCmd) -> Result<ExitCo
         BookCmd::Next { file } => book.next(&repo.relative(&file)?)?,
         BookCmd::Prev { file } => book.prev(&repo.relative(&file)?)?,
         BookCmd::Unread { file } => book.next_unread(&repo, &config, &repo.relative(&file)?)?,
+        BookCmd::Url { file, line, json } => {
+            book_url(
+                out,
+                (&repo, &config, &book),
+                &file,
+                line,
+                Format::json_if(json),
+            )?;
+            return Ok(ExitCode::SUCCESS);
+        }
     };
     writeln!(out, "{page}")?;
     Ok(ExitCode::SUCCESS)
+}
+
+/// Prints where `file` is shown: the address to open, or both with the preview's state and command as JSON.
+fn book_url(
+    out: &mut impl std::io::Write,
+    (repo, config, book): (&Repo, &glossator::config::Config, &Book),
+    file: &std::path::Path,
+    line: Option<usize>,
+    format: Format,
+) -> Result<(), Fail> {
+    let rel = repo.relative(file)?;
+    let urls = book.urls(&rel, &repo.read_lines(&rel)?, line)?;
+    if format == Format::Json {
+        let value = serde_json::json!({"local": urls.local, "site": urls.site, "served": urls.served, "preview": config.preview});
+        self::json(out, &value)?;
+    } else {
+        let url = if urls.served {
+            &urls.local
+        } else {
+            urls.site.as_ref().unwrap_or(&urls.local)
+        };
+        writeln!(out, "{url}")?;
+    }
+    Ok(())
 }
 
 /// One stamp's line of `verify --json`.

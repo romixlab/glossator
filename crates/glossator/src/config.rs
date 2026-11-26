@@ -21,6 +21,9 @@ struct UserFile {
     signing_key: Option<PathBuf>,
     /// Folder for local data (comments); default: `$XDG_DATA_HOME/glossator`.
     data_dir: Option<PathBuf>,
+    /// Command that serves a repository's book locally, by repository path: `"~/git/book" = ["just", "serve"]`.
+    /// Kept here, not in the repository, so a cloned repository cannot choose what runs.
+    preview: Option<std::collections::BTreeMap<PathBuf, Vec<String>>>,
 }
 
 /// The repository's settings, from `.glossator/config.toml`.
@@ -46,6 +49,8 @@ pub struct Config {
     pub context_lines: usize,
     /// Paths left out of coverage.
     pub ignore: Vec<String>,
+    /// Command that serves this repository's book locally, from the user's settings.
+    pub preview: Option<Vec<String>>,
 }
 
 fn read_toml<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> Result<T, Error> {
@@ -87,6 +92,16 @@ impl Config {
         let user: UserFile =
             read_toml(&xdg("XDG_CONFIG_HOME", ".config").join("glossator/config.toml"))?;
         let local: RepoFile = read_toml(&repo.dir().join("config.toml"))?;
+        let root = std::fs::canonicalize(repo.root()).unwrap_or_else(|_| repo.root().to_path_buf());
+        let preview = user
+            .preview
+            .unwrap_or_default()
+            .into_iter()
+            .find_map(|(path, cmd)| {
+                let path = expand_home(path);
+                let path = std::fs::canonicalize(&path).unwrap_or(path);
+                (path == root && !cmd.is_empty()).then_some(cmd)
+            });
         let signing_key = user
             .signing_key
             .or_else(|| {
@@ -106,6 +121,7 @@ impl Config {
             ),
             context_lines: local.context_lines.unwrap_or(CONTEXT_LINES_DEFAULT),
             ignore: local.ignore.unwrap_or_default(),
+            preview,
         })
     }
 
