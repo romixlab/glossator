@@ -1,29 +1,29 @@
 # spirit_level configuration: https://github.com/romixlab/spirit_level (book: configuration)
-extends = ["big", "ai"]
+# medium and ai, plus big's sets except the crate map (`layers`), the workspace-hack part of `deps-strict`,
+# and `build-strict` and `contracts-strict` (no no_std, wasm or contract crate; both need the map):
+extends = [
+  "medium",
+  "ai",
+  "panics-paranoid",
+  "stop-gaps-strict",
+  "manifest-strict",
+  "repo-strict",
+  "tests-strict",
+  "api",
+  "determinism",
+]
+
+# deps-strict without the workspace-hack lints
+[lints.deny-bans]
+level = "deny"
+reason = "dependency bans and duplicates against deny.toml, as big's deps-strict"
+
+[lints.deny-sources]
+level = "deny"
+reason = "crate sources against deny.toml, as big's deps-strict"
 
 # Override a lint: a level and/or parameters, always with a reason, optionally an expiry.
 # [lints.crate-lines]
 # level = "deny"
 # reason = "why"
 # expires = "2027-06-30"
-
-[map.layers.lib]
-desc = "The library: anchors, stamps, signatures, comments, per-line marks"
-allow = []
-
-[map.layers.app]
-desc = "The binary: command line, printing"
-allow = ["lib"]
-
-[map.crates]
-glossator = { layer = "lib" }
-glossator_cli = { layer = "app" }
-
-[map.external]
-# the generic CLI parts: --version and completion (the binary)
-vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", role = "app" }
-vc_complete = { git = "https://github.com/vhrdtech/vhrd_cli", role = "app" }
-
-[map.forbid]
-# the library never pulls the command line's dependencies
-glossator = ["clap", "anstream"]
