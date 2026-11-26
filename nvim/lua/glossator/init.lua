@@ -302,7 +302,7 @@ function M.status(table_)
   end)
 end
 
---- Coverage text for a statusline, "gloss 42% · 3 stale · 1 comment · repo 8%"; "" where glossator is not used.
+--- Coverage text for a statusline, "gloss 42% · 3 stale · 1 comment · repo 8%" with `%` escaped; "" where glossator is not used.
 function M.statusline()
   local m, root = vim.b.glossator, vim.b.glossator_root
   if not m or not root then
@@ -329,7 +329,8 @@ function M.statusline()
   if r and r.read_percent then
     table.insert(parts, string.format("repo %.0f%%", r.read_percent))
   end
-  return M.config.status_label .. " " .. table.concat(parts, " · ")
+  -- `%` starts a statusline item: escaped, or the statusline refuses the text (E539)
+  return (M.config.status_label .. " " .. table.concat(parts, " · ")):gsub("%%", "%%%%")
 end
 
 --- A lualine component showing [`M.statusline`], hidden where glossator is not used.

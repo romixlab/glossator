@@ -37,8 +37,13 @@ if g.statusline() ~= "" then
 end
 vim.cmd("3,5GlossatorStamp")
 wait_for("stamp", "3,4,5", "GlossatorRead")
-if not vim.wait(5000, function() return g.statusline():match("^gloss 25%% · repo %d+%%$") ~= nil end, 20) then
-  fail("statusline after a stamp: " .. g.statusline())
+-- Rendered as a statusline, the way lualine and 'statusline' use it.
+local function rendered()
+  local ok, r = pcall(vim.api.nvim_eval_statusline, g.statusline(), {})
+  return ok and r.str or ("error: " .. tostring(r))
+end
+if not vim.wait(5000, function() return rendered():match("^gloss 25%% · repo %d+%%$") ~= nil end, 20) then
+  fail("statusline after a stamp: " .. rendered())
 end
 vim.cmd("8GlossatorComment tighten this")
 wait_for("comment", "8", "GlossatorComment")
