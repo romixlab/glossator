@@ -375,9 +375,10 @@ local function open_when_served(root, args, deadline)
   end)
 end
 
---- Opens the current page in the browser at the heading above the cursor: on the local preview when it answers,
---- after starting it when glossator's settings name a preview command for this repository, else on the site.
-function M.open()
+--- Opens the current page in the browser at the heading above the cursor. `where` "site" opens the published
+--- site. "local" opens the local preview, after starting it when glossator's settings name a preview command for
+--- this repository; without one, the site.
+function M.open(where)
   local file = file_of(0)
   if not file then
     notify("not a file in a git repository", vim.log.levels.WARN)
@@ -388,7 +389,13 @@ function M.open()
   local args = { "book", "url", file, "--line", tostring(line), "--json" }
   run(args, { cwd = root }, function(out)
     local u = vim.json.decode(out, { luanil = { object = true } })
-    if u.served then
+    if where == "site" then
+      if u.site then
+        browse(u.site)
+      else
+        notify("no published site: zensical.toml has no site_url", vim.log.levels.WARN)
+      end
+    elseif u.served then
       browse(u["local"])
     elseif previews[root] or (u.preview and start_preview(root, u.preview)) then
       open_when_served(root, args, vim.uv.now() + M.config.preview_wait_ms)
@@ -466,7 +473,7 @@ local function commands()
   cmd("GlossatorNext", function() M.book("next") end, { desc = "Next page of the book" })
   cmd("GlossatorPrev", function() M.book("prev") end, { desc = "Previous page of the book" })
   cmd("GlossatorUnread", function() M.book("unread") end, { desc = "Next page of the book left to review" })
-  cmd("GlossatorOpen", M.open, { desc = "Open the page in the browser at the cursor's heading" })
+  cmd("GlossatorOpen", function(o) M.open(o.bang and "local" or "site") end, { bang = true, desc = "Open the page on the site at the cursor's heading; ! on the local preview" })
   cmd("GlossatorBook", M.book_status, { desc = "Coverage of the book in reading order" })
   cmd("GlossatorRefresh", function() M.refresh() end, { desc = "Redraw review marks" })
 end
@@ -496,7 +503,8 @@ local function keymaps()
   map("n", p .. "V", "<cmd>GlossatorStatus!<CR>", { desc = "Review coverage table" })
   map("n", p .. "n", "<cmd>GlossatorUnread<CR>", { desc = "Next page left to review" })
   map("n", p .. "b", "<cmd>GlossatorBook<CR>", { desc = "Book coverage in reading order" })
-  map("n", p .. "o", "<cmd>GlossatorOpen<CR>", { desc = "Open page in the browser" })
+  map("n", p .. "o", "<cmd>GlossatorOpen<CR>", { desc = "Open page on the published site" })
+  map("n", p .. "O", "<cmd>GlossatorOpen!<CR>", { desc = "Open page on the local preview" })
   local ok, wk = pcall(require, "which-key")
   if ok and wk.add then
     wk.add({ { p, group = "glossator", mode = { "n", "x" } } })

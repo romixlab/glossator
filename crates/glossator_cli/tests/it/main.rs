@@ -451,7 +451,7 @@ fn book_url_points_at_the_site_until_the_preview_answers() {
 }
 
 #[test]
-fn nvim_open_starts_the_preview_opens_it_and_stops_it_on_exit() {
+fn nvim_open_goes_to_the_site_or_starts_the_preview_and_stops_it_on_exit() {
     let Some(env) = book_env() else { return };
     if tool_missing("nvim") || tool_missing("python3") {
         return;
@@ -459,7 +459,7 @@ fn nvim_open_starts_the_preview_opens_it_and_stops_it_on_exit() {
     let port = free_port();
     env.write(
         "zensical.toml",
-        &format!("[project]\ndev_addr = \"127.0.0.1:{port}\"\nnav = [\"a.md\"]\n"),
+        &format!("[project]\nsite_url = \"https://t.example\"\ndev_addr = \"127.0.0.1:{port}\"\nnav = [\"a.md\"]\n"),
     );
     env.write("docs/a.md", "# A\n\n## Where it starts\ntext\n");
     let settings = env.home.join(".config/glossator/config.toml");
@@ -477,6 +477,7 @@ fn nvim_open_starts_the_preview_opens_it_and_stops_it_on_exit() {
         .arg(&script)
         .arg(env!("CARGO_BIN_EXE_glossator"))
         .arg(env.path("docs/a.md"))
+        .arg("https://t.example/a/#where-it-starts")
         .arg(format!("http://127.0.0.1:{port}/a/#where-it-starts"))
         .output()
         .unwrap();

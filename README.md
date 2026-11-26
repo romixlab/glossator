@@ -52,14 +52,14 @@ The plugin in `nvim/` is a thin front end over the command. With lazy.nvim:
 | `v` / `V` | coverage of this file and the repository / the full table |
 | `n` | next page of the book with lines left to review |
 | `b` | coverage of the book in reading order |
-| `o` | open the page in the browser at the heading above the cursor |
+| `o` / `O` | open the page at the heading above the cursor, on the published site / the local preview |
 | `]p` / `[p` (no prefix) | next / previous page of the book; `book_keys` changes them, `false` turns them off |
 
 The sign column shows read lines in green and stale lines in yellow. Open comments appear as a blue mark with their text at the line's end. The marks follow unsaved edits. Stamping and commenting need the file saved, since stamps anchor to the saved text.
 
 `require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`, `:GlossatorNext`, `:GlossatorPrev`, `:GlossatorUnread`, `:GlossatorBook`, `:GlossatorOpen`.
 
-Opening a page uses the local preview (`zensical serve` at `dev_addr`, default `localhost:8000`) when it answers. Otherwise the plugin starts the preview command your settings name for the repository, and stops it when Neovim exits. Without one, the page opens on `site_url`.
+`O` uses the local preview (`zensical serve` at `dev_addr`, default `localhost:8000`) when it answers. Otherwise the plugin starts the preview command your settings name for the repository, and stops it when Neovim exits. Without one, it opens the site.
 
 ## Settings
 
