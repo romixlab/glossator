@@ -50,6 +50,9 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
+    /// The repository has no book, or the page asked for has no neighbour there.
+    #[error("{0}")]
+    Book(String),
     /// A config file does not parse.
     #[error("{}: {source}", path.display())]
     Config {

@@ -20,6 +20,8 @@ M.config = {
   status_label = "gloss",
   -- Recompute the repository's coverage for the statusline at most this often (a stamp forces it).
   repo_refresh_ms = 30000,
+  -- Keys to the next and previous page of the book (zensical.toml's nav), as the site's buttons; false for none.
+  book_keys = { next = "]p", prev = "[p" },
 }
 
 -- Repository coverage by root, from `glossator status --json`: { at = ms, read_percent = n }.
@@ -270,23 +272,35 @@ function M.comments()
 end
 
 --- Shows the coverage of the current file and repository; with `table`, the full `glossator status` in a split.
-function M.status(table_)
-  local buf = vim.api.nvim_get_current_buf()
-  local file = file_of(buf)
-  local root = vim.fs.root(file or vim.fn.getcwd(), ".git")
+-- The repository of the current buffer, or of the working directory; nil after telling why not.
+local function current_root()
+  local root = vim.fs.root(file_of(0) or vim.fn.getcwd(), ".git")
   if not root then
     notify("not in a git repository", vim.log.levels.WARN)
+  end
+  return root
+end
+
+-- Opens the output of `glossator ARGS` in a scratch split named `name`.
+local function show(root, args, name)
+  run(args, { cwd = root }, function(out)
+    vim.cmd("botright new")
+    local b = vim.api.nvim_get_current_buf()
+    vim.bo[b].buftype, vim.bo[b].bufhidden, vim.bo[b].swapfile = "nofile", "wipe", false
+    vim.api.nvim_buf_set_lines(b, 0, -1, false, vim.split(vim.trim(out), "\n"))
+    vim.bo[b].modifiable = false
+    vim.api.nvim_buf_set_name(b, name)
+  end)
+end
+
+function M.status(table_)
+  local buf = vim.api.nvim_get_current_buf()
+  local root = current_root()
+  if not root then
     return
   end
   if table_ then
-    run({ "status" }, { cwd = root }, function(out)
-      vim.cmd("botright new")
-      local b = vim.api.nvim_get_current_buf()
-      vim.bo[b].buftype, vim.bo[b].bufhidden, vim.bo[b].swapfile = "nofile", "wipe", false
-      vim.api.nvim_buf_set_lines(b, 0, -1, false, vim.split(vim.trim(out), "\n"))
-      vim.bo[b].modifiable = false
-      vim.api.nvim_buf_set_name(b, "glossator status")
-    end)
+    show(root, { "status" }, "glossator status")
     return
   end
   run({ "status", "--json" }, { cwd = root }, function(out)
@@ -300,6 +314,31 @@ function M.status(table_)
     end
     notify(msg)
   end)
+end
+
+--- Opens a page of the book (zensical.toml's nav) from the current file: `step` is "next" or "prev", as the
+--- site's buttons, or "unread" for the next page with lines left to review.
+function M.book(step)
+  local file = file_of(0)
+  if not file and step ~= "unread" then
+    notify("not a file in a git repository", vim.log.levels.WARN)
+    return
+  end
+  local root = current_root()
+  if not root then
+    return
+  end
+  run({ "book", step, file or root }, { cwd = root }, function(out)
+    vim.cmd.edit(vim.fn.fnameescape(root .. "/" .. vim.trim(out)))
+  end)
+end
+
+--- Coverage of the book's pages in reading order, in a split.
+function M.book_status()
+  local root = current_root()
+  if root then
+    show(root, { "status", "--book" }, "glossator book")
+  end
 end
 
 --- Coverage text for a statusline, "gloss 42% · 3 stale · 1 comment · repo 8%" with `%` escaped; "" where glossator is not used.
@@ -330,7 +369,8 @@ function M.statusline()
     table.insert(parts, string.format("repo %.0f%%", r.read_percent))
   end
   -- `%` starts a statusline item: escaped, or the statusline refuses the text (E539)
-  return (M.config.status_label .. " " .. table.concat(parts, " · ")):gsub("%%", "%%%%")
+  local text = (M.config.status_label .. " " .. table.concat(parts, " · ")):gsub("%%", "%%%%")
+  return text
 end
 
 --- A lualine component showing [`M.statusline`], hidden where glossator is not used.
@@ -350,15 +390,28 @@ local function commands()
   cmd("GlossatorDone", M.done, { desc = "Mark the comment under the cursor done" })
   cmd("GlossatorComments", M.comments, { desc = "Open comments in the quickfix list" })
   cmd("GlossatorStatus", function(o) M.status(o.bang) end, { bang = true, desc = "Coverage; ! for the full table" })
+  cmd("GlossatorNext", function() M.book("next") end, { desc = "Next page of the book" })
+  cmd("GlossatorPrev", function() M.book("prev") end, { desc = "Previous page of the book" })
+  cmd("GlossatorUnread", function() M.book("unread") end, { desc = "Next page of the book left to review" })
+  cmd("GlossatorBook", M.book_status, { desc = "Coverage of the book in reading order" })
   cmd("GlossatorRefresh", function() M.refresh() end, { desc = "Redraw review marks" })
 end
 
 local function keymaps()
+  local map = vim.keymap.set
+  local keys = M.config.book_keys
+  if keys then
+    if keys.next then
+      map("n", keys.next, "<cmd>GlossatorNext<CR>", { desc = "Next page of the book" })
+    end
+    if keys.prev then
+      map("n", keys.prev, "<cmd>GlossatorPrev<CR>", { desc = "Previous page of the book" })
+    end
+  end
   local p = M.config.prefix
   if not p then
     return
   end
-  local map = vim.keymap.set
   map("x", p .. "s", ":GlossatorStamp<CR>", { silent = true, desc = "Stamp selection as proofread" })
   map("x", p .. "c", ":GlossatorComment<CR>", { silent = true, desc = "Comment on selection" })
   map("n", p .. "s", "<cmd>GlossatorStamp<CR>", { desc = "Stamp line as proofread" })
@@ -367,6 +420,8 @@ local function keymaps()
   map("n", p .. "l", "<cmd>GlossatorComments<CR>", { desc = "Open comments (quickfix)" })
   map("n", p .. "v", "<cmd>GlossatorStatus<CR>", { desc = "Review coverage" })
   map("n", p .. "V", "<cmd>GlossatorStatus!<CR>", { desc = "Review coverage table" })
+  map("n", p .. "n", "<cmd>GlossatorUnread<CR>", { desc = "Next page left to review" })
+  map("n", p .. "b", "<cmd>GlossatorBook<CR>", { desc = "Book coverage in reading order" })
   local ok, wk = pcall(require, "which-key")
   if ok and wk.add then
     wk.add({ { p, group = "glossator", mode = { "n", "x" } } })

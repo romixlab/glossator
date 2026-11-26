@@ -106,7 +106,9 @@ impl Env {
     }
 
     fn write(&self, rel: &str, text: &str) {
-        std::fs::write(self.repo.join(rel), text).unwrap();
+        let path = self.repo.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
     }
 
     fn path(&self, rel: &str) -> PathBuf {
@@ -335,5 +337,82 @@ fn key_held_by_no_agent_asks_to_unlock_it() {
     assert!(
         !env.path(".glossator/stamps").exists(),
         "no stamp without a signature"
+    );
+}
+
+/// A two-section book of three pages, `a.md` read in full once stamped.
+fn book_env() -> Option<Env> {
+    let env = Env::new()?;
+    env.write(
+        "zensical.toml",
+        "[project]\nsite_name = \"t\"\nnav = [{ \"One\" = [\"a.md\", \"b.md\"] }, { \"Two\" = [\"c/d.md\"] }]\n",
+    );
+    for page in ["docs/a.md", "docs/b.md", "docs/c/d.md"] {
+        env.write(page, "first\nsecond\n");
+    }
+    env.write("README.md", "outside\n");
+    Some(env)
+}
+
+#[test]
+fn book_steps_through_the_nav_like_the_site_buttons() {
+    let Some(env) = book_env() else { return };
+    assert_eq!(env.ok(&["book", "next", "docs/b.md"]), "docs/c/d.md\n");
+    assert_eq!(env.ok(&["book", "prev", "docs/b.md"]), "docs/a.md\n");
+    let last = env.run(&["book", "next", "docs/c/d.md"]);
+    assert!(!last.status.success());
+    assert!(String::from_utf8_lossy(&last.stderr).contains("docs/c/d.md is the last page"));
+    let outside = env.run(&["book", "prev", "README.md"]);
+    assert!(
+        String::from_utf8_lossy(&outside.stderr).contains("README.md is not a page of the book")
+    );
+}
+
+#[test]
+fn book_unread_skips_read_pages_and_status_lists_the_book_in_order() {
+    let Some(env) = book_env() else { return };
+    env.ok(&["stamp", "docs/b.md", "1-2"]);
+    assert_eq!(env.ok(&["book", "unread", "docs/a.md"]), "docs/c/d.md\n");
+    assert_eq!(
+        env.ok(&["book", "unread", "docs/c/d.md"]),
+        "docs/a.md\n",
+        "goes round to the start"
+    );
+    let status = env.json(&["status", "--book", "--json"]);
+    let order: Vec<&str> = status["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(order, ["docs/a.md", "docs/b.md", "docs/c/d.md"]);
+    assert_eq!(status["total"]["lines"], 6, "only the book's pages count");
+    env.ok(&["stamp", "docs/a.md", "1-2"]);
+    env.ok(&["stamp", "docs/c/d.md", "1-2"]);
+    let done = env.run(&["book", "unread", "."]);
+    assert!(String::from_utf8_lossy(&done.stderr).contains("every page of the book is read"));
+}
+
+#[test]
+fn nvim_book_keys_step_through_pages_and_skip_read_ones() {
+    let Some(env) = book_env() else { return };
+    if tool_missing("nvim") {
+        return;
+    }
+    env.ok(&["stamp", "docs/b.md", "1-2"]);
+    let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../nvim/tests/book.lua");
+    let out = env
+        .command("nvim")
+        .env("XDG_STATE_HOME", env.home.join(".local/state"))
+        .args(["--headless", "-u", "NONE", "-i", "NONE", "-l"])
+        .arg(&script)
+        .arg(env!("CARGO_BIN_EXE_glossator"))
+        .arg(env.path("docs/a.md"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
 }

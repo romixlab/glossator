@@ -84,25 +84,71 @@ enum Cmd {
     },
     /// Coverage: lines read, stale and unread, per file and for the repository.
     #[command(
-        after_long_help = "Examples:\n  glossator status\n  glossator status docs --all\n  glossator status --json"
+        after_long_help = "Examples:\n  glossator status\n  glossator status docs --all\n  glossator status --book\n  glossator status --json"
     )]
-    Status {
-        /// Only files under these paths.
-        #[arg(value_hint = clap::ValueHint::AnyPath)]
-        paths: Vec<PathBuf>,
-        /// List every file, also those nobody stamped.
-        #[arg(long)]
-        all: bool,
-        /// JSON instead of a table.
-        #[arg(long)]
-        json: bool,
-    },
+    Status(StatusArgs),
+    /// The book's reading order (zensical.toml's nav): the page before or after one, the next one left to read.
+    #[command(subcommand)]
+    Book(BookCmd),
     /// Check every stamp's signature against `.glossator/allowed_signers`; fails when one does not count.
     #[command(after_long_help = "Examples:\n  glossator verify\n  glossator verify --json")]
     Verify {
         /// JSON instead of text.
         #[arg(long)]
         json: bool,
+    },
+}
+
+#[derive(clap::Args)]
+struct StatusArgs {
+    /// Only files under these paths.
+    #[arg(value_hint = clap::ValueHint::AnyPath)]
+    paths: Vec<PathBuf>,
+    /// List every file, also those nobody stamped.
+    #[arg(long, conflicts_with = "book")]
+    all: bool,
+    /// Only the pages of the book (zensical.toml's nav), every one, in reading order.
+    #[arg(long)]
+    book: bool,
+    /// JSON instead of a table.
+    #[arg(long)]
+    json: bool,
+}
+
+impl StatusArgs {
+    fn scope(&self) -> report::Scope {
+        match (self.book, self.all) {
+            (true, _) => report::Scope::Book,
+            (false, true) => report::Scope::All,
+            (false, false) => report::Scope::Touched,
+        }
+    }
+}
+
+#[derive(Subcommand)]
+enum BookCmd {
+    /// The page after FILE, as the site's Next button.
+    #[command(after_long_help = "Examples:\n  glossator book next docs/tracks.md")]
+    Next {
+        /// A page of the book.
+        #[arg(value_hint = clap::ValueHint::FilePath)]
+        file: PathBuf,
+    },
+    /// The page before FILE, as the site's Previous button.
+    #[command(after_long_help = "Examples:\n  glossator book prev docs/tracks.md")]
+    Prev {
+        /// A page of the book.
+        #[arg(value_hint = clap::ValueHint::FilePath)]
+        file: PathBuf,
+    },
+    /// The next page after FILE, going round to the start, with lines unread or stale.
+    #[command(
+        after_long_help = "Examples:\n  glossator book unread docs/tracks.md\n  glossator book unread ."
+    )]
+    Unread {
+        /// Where to start: a page of the book, or any path to start at the first page.
+        #[arg(value_hint = clap::ValueHint::AnyPath)]
+        file: PathBuf,
     },
 }
 
@@ -265,9 +311,15 @@ fn run(cmd: Cmd, out: &mut impl std::io::Write) -> Result<ExitCode, Fail> {
             report::comments(out, &paths, all, report::Format::json_if(json))?;
         }
         Cmd::Marks { file, stdin } => marks(out, &file, stdin)?,
-        Cmd::Status { paths, all, json } => {
-            report::status(out, &paths, all, report::Format::json_if(json))?;
+        Cmd::Status(args) => {
+            report::status(
+                out,
+                &args.paths,
+                args.scope(),
+                report::Format::json_if(args.json),
+            )?;
         }
+        Cmd::Book(cmd) => return report::book(out, cmd),
         Cmd::Verify { json } => return report::verify(out, report::Format::json_if(json)),
     }
     Ok(ExitCode::SUCCESS)

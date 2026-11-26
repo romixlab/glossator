@@ -1,4 +1,4 @@
-//! What `comment ls`, `status` and `verify` print.
+//! What `comment ls`, `status`, `book` and `verify` print.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -6,13 +6,14 @@ use std::process::ExitCode;
 
 use glossator::Error;
 use glossator::anchor::line_hashes;
+use glossator::book::Book;
 use glossator::comment::{self, Comment};
 use glossator::marks::{FileMarks, Summary};
 use glossator::repo::Repo;
 use glossator::sign::Verdict;
 use glossator::stamp::{self, Stamp};
 
-use crate::{DIM, ERROR, Fail, ID, READ, STALE, open_cwd, paint};
+use crate::{BookCmd, DIM, ERROR, Fail, ID, READ, STALE, open_cwd, paint};
 
 /// How a report is printed.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -156,6 +157,17 @@ struct FileRow {
     open_comments: usize,
 }
 
+/// Which files `status` lists; the total always covers every tracked text file under the paths.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// Files with stamps or open comments.
+    Touched,
+    /// Every file.
+    All,
+    /// The book's pages, every one, in reading order; the total covers them only.
+    Book,
+}
+
 /// Coverage of the repository's tracked text files under `prefixes`.
 struct Coverage {
     files: Vec<FileRow>,
@@ -163,7 +175,7 @@ struct Coverage {
     untouched: usize,
 }
 
-fn coverage(prefixes: &[String], all: bool) -> Result<Coverage, Fail> {
+fn coverage(prefixes: &[String], scope: Scope) -> Result<Coverage, Fail> {
     let (repo, config) = open_cwd()?;
     let trust = stamp::trust(&repo)?;
     let comments = comment::all(&repo, &config)?;
@@ -172,8 +184,12 @@ fn coverage(prefixes: &[String], all: bool) -> Result<Coverage, Fail> {
         total: Summary::default(),
         untouched: 0,
     };
-    let tracked = repo.tracked_files()?;
-    for rel in tracked
+    let files = if scope == Scope::Book {
+        Book::load(&repo)?.pages().to_vec()
+    } else {
+        repo.tracked_files()?
+    };
+    for rel in files
         .into_iter()
         .filter(|r| !config.ignored(r) && under(r, prefixes))
     {
@@ -184,7 +200,7 @@ fn coverage(prefixes: &[String], all: bool) -> Result<Coverage, Fail> {
         let marks = FileMarks::compute(&rel, &text, &stamps, &trust, &comments)?;
         cov.total.add(&marks.summary);
         let open_comments = marks.comments.iter().filter(|c| !c.done).count();
-        if all || !stamps.is_empty() || open_comments > 0 {
+        if scope != Scope::Touched || !stamps.is_empty() || open_comments > 0 {
             cov.files.push(FileRow {
                 path: rel,
                 read_percent: marks.summary.read_percent(),
@@ -227,11 +243,11 @@ fn status_row(
 pub(crate) fn status(
     out: &mut impl std::io::Write,
     paths: &[PathBuf],
-    all: bool,
+    scope: Scope,
     format: Format,
 ) -> Result<(), Fail> {
     let (repo, _) = open_cwd()?;
-    let cov = coverage(&prefixes(&repo, paths)?, all)?;
+    let cov = coverage(&prefixes(&repo, paths)?, scope)?;
     if format == Format::Json {
         let total = serde_json::json!({"files": cov.files, "total": cov.total, "read_percent": cov.total.read_percent()});
         return json(out, &total);
@@ -257,6 +273,19 @@ pub(crate) fn status(
         writeln!(out, "{}", paint(DIM, hint))?;
     }
     Ok(())
+}
+
+/// Prints the page `book` asks for, relative to the repository root.
+pub(crate) fn book(out: &mut impl std::io::Write, cmd: BookCmd) -> Result<ExitCode, Fail> {
+    let (repo, config) = open_cwd()?;
+    let book = Book::load(&repo)?;
+    let page = match cmd {
+        BookCmd::Next { file } => book.next(&repo.relative(&file)?)?,
+        BookCmd::Prev { file } => book.prev(&repo.relative(&file)?)?,
+        BookCmd::Unread { file } => book.next_unread(&repo, &config, &repo.relative(&file)?)?,
+    };
+    writeln!(out, "{page}")?;
+    Ok(ExitCode::SUCCESS)
 }
 
 /// One stamp's line of `verify --json`.

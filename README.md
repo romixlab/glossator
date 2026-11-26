@@ -24,8 +24,13 @@ glossator comment add src/lib.rs 88 'wrong unit: ms, not s'
 glossator comment ls                          # open comments with where they are now
 glossator comment done 3fa2                   # by id, or a unique start of one
 glossator status                              # read, stale and unread lines per file
+glossator status --book                       # the same for the book's pages, in reading order
+glossator book next docs/tracks.md            # the page after, as the site's Next button; also prev
+glossator book unread docs/tracks.md          # the next page with lines left to review
 glossator verify                              # every stamp's signature; fails on a bad one
 ```
+
+The book is the `nav` of `zensical.toml` at the repository root, read depth first as Zensical's Previous and Next buttons step through it; paths are under `docs_dir` (default `docs`).
 
 `glossator marks FILE --json` gives one file's state for editors; `--stdin` takes the text of an unsaved buffer. Completion: `source <(COMPLETE=bash glossator)`, and the same for zsh and fish.
 
@@ -44,10 +49,13 @@ The plugin in `nvim/` is a thin front end over the command. With lazy.nvim:
 | `d` | mark the comment under the cursor done |
 | `l` | open comments in the quickfix list |
 | `v` / `V` | coverage of this file and the repository / the full table |
+| `n` | next page of the book with lines left to review |
+| `b` | coverage of the book in reading order |
+| `]p` / `[p` (no prefix) | next / previous page of the book; `book_keys` changes them, `false` turns them off |
 
 The sign column shows read lines in green and stale lines in yellow. Open comments appear as a blue mark with their text at the line's end. The marks follow unsaved edits. Stamping and commenting need the file saved, since stamps anchor to the saved text.
 
-`require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`.
+`require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`, `:GlossatorNext`, `:GlossatorPrev`, `:GlossatorUnread`, `:GlossatorBook`.
 
 ## Settings
 

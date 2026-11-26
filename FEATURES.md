@@ -26,6 +26,8 @@ Status: ✅ done, 🚧 in progress, 🐛 known bug, 📋 planned, 💡 idea. Ids
 - **GLOSS-9 nvim-plugin** ✅ Stamp or comment a selection, mark a comment done, list comments in quickfix, show coverage. Signs mark read and stale lines and show comment text; they follow unsaved edits. `nvim/lua/glossator/init.lua`.
 - **GLOSS-10 nvim-jump-unread** 📋 Jump to the next or previous unread or stale range.
 
+- **GLOSS-13 book-order** ✅ The book is `zensical.toml`'s `nav` read depth first. `glossator book next|prev|unread FILE` and `]p`, `[p`, `<prefix>n` in Neovim step through it as the site's buttons do. `glossator status --book` lists its coverage in reading order. `book.rs`.
+
 ## CLI
 
 - **GLOSS-11 live-completion** 📋 Completion of comment ids with their text for `comment done`.

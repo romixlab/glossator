@@ -6,6 +6,7 @@
 //! (which lines a person has read as they are now) follows the file as it changes.
 
 pub mod anchor;
+pub mod book;
 pub mod comment;
 pub mod config;
 mod error;
