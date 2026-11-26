@@ -28,6 +28,7 @@ glossator status --book                       # the same for the book's pages, i
 glossator book next docs/tracks.md            # the page after, as the site's Next button; also prev
 glossator book unread docs/tracks.md          # the next page with lines left to review
 glossator book url docs/tracks.md --line 40   # the page on the local preview when it runs, else on the site
+glossator book export > target/vz/review.json # per page and section, how much is proofread, for the book's build
 glossator verify                              # every stamp's signature; fails on a bad one
 ```
 

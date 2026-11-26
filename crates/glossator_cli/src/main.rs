@@ -141,6 +141,11 @@ enum BookCmd {
         #[arg(value_hint = clap::ValueHint::FilePath)]
         file: PathBuf,
     },
+    /// The review of every page as JSON, for the book's build: how much is proofread, per page and section.
+    ///
+    /// Only stamps with a valid, trusted signature count. Reviewers, keys and signatures are left out.
+    #[command(after_long_help = "Examples:\n  glossator book export > target/vz/review.json")]
+    Export,
     /// Where FILE is shown: the local preview when it answers, else the published site.
     #[command(
         after_long_help = "Examples:\n  glossator book url docs/tracks.md\n  glossator book url docs/tracks.md --line 40\n  glossator book url docs/tracks.md --json"

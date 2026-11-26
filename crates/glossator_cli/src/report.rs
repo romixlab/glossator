@@ -275,27 +275,39 @@ pub(crate) fn status(
     Ok(())
 }
 
-/// Prints the page `book` asks for, relative to the repository root.
+/// Prints what `book` asks for: a page relative to the repository root, an address, or the review export.
 pub(crate) fn book(out: &mut impl std::io::Write, cmd: BookCmd) -> Result<ExitCode, Fail> {
     let (repo, config) = open_cwd()?;
     let book = Book::load(&repo)?;
-    let page = match cmd {
+    match cmd {
+        BookCmd::Export => json(out, &book.review(&repo)?)?,
+        BookCmd::Url { file, line, json } => book_url(
+            out,
+            (&repo, &config, &book),
+            &file,
+            line,
+            Format::json_if(json),
+        )?,
+        step => writeln!(out, "{}", book_step(&repo, &config, &book, step)?)?,
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The page a step through the book reaches.
+fn book_step<'a>(
+    repo: &Repo,
+    config: &glossator::config::Config,
+    book: &'a Book,
+    step: BookCmd,
+) -> Result<&'a str, Fail> {
+    Ok(match step {
         BookCmd::Next { file } => book.next(&repo.relative(&file)?)?,
         BookCmd::Prev { file } => book.prev(&repo.relative(&file)?)?,
-        BookCmd::Unread { file } => book.next_unread(&repo, &config, &repo.relative(&file)?)?,
-        BookCmd::Url { file, line, json } => {
-            book_url(
-                out,
-                (&repo, &config, &book),
-                &file,
-                line,
-                Format::json_if(json),
-            )?;
-            return Ok(ExitCode::SUCCESS);
+        BookCmd::Unread { file } => book.next_unread(repo, config, &repo.relative(&file)?)?,
+        BookCmd::Export | BookCmd::Url { .. } => {
+            unreachable!("book() prints export and url itself")
         }
-    };
-    writeln!(out, "{page}")?;
-    Ok(ExitCode::SUCCESS)
+    })
 }
 
 /// Prints where `file` is shown: the address to open, or both with the preview's state and command as JSON.

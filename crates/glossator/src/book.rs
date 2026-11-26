@@ -92,6 +92,13 @@ impl Book {
         })
     }
 
+    /// Page `rel` (relative to the repository root) relative to the docs folder, as the site knows it.
+    pub(crate) fn site_relative<'a>(&self, rel: &'a str) -> &'a str {
+        rel.strip_prefix(&self.docs)
+            .and_then(|r| r.strip_prefix('/'))
+            .unwrap_or(rel)
+    }
+
     /// Pages in reading order, relative to the repository root.
     #[must_use]
     pub fn pages(&self) -> &[String] {
@@ -208,14 +215,24 @@ impl Book {
     }
 }
 
-/// The id the site gives the nearest heading at or above line `line` (1-based), below the page title; fenced code
-/// is skipped. An explicit `{#id}` wins, else the id is made as Python-Markdown's `toc` makes it.
-fn heading_id(text: &[String], line: usize) -> Option<String> {
+/// A heading of a page as the site renders it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Heading {
+    /// 1-based line.
+    pub(crate) line: usize,
+    /// 1 for the page title, up to 6.
+    pub(crate) level: usize,
+    /// The id the site gives it: an explicit `{#id}`, else as Python-Markdown's `toc` makes it.
+    pub(crate) id: String,
+}
+
+/// The ATX headings of a page, outside fenced code.
+pub(crate) fn headings<S: AsRef<str>>(text: &[S]) -> Vec<Heading> {
     let mut fence: Option<&str> = None;
+    let mut out: Vec<Heading> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
-    let mut found = None;
-    for l in text.iter().take(line) {
-        let t = l.trim_start();
+    for (i, l) in text.iter().enumerate() {
+        let t = l.as_ref().trim_start();
         if let Some(f) = fence {
             if t.starts_with(f) {
                 fence = None;
@@ -241,9 +258,23 @@ fn heading_id(text: &[String], line: usize) -> Option<String> {
         let n = seen.iter().filter(|s| **s == id).count();
         seen.push(id.clone());
         let id = if n == 0 { id } else { format!("{id}_{n}") };
-        found = (level > 1).then_some(id);
+        out.push(Heading {
+            line: i + 1,
+            level,
+            id,
+        });
     }
-    found
+    out
+}
+
+/// The id of the nearest heading at or above line `line` (1-based), below the page title.
+fn heading_id(text: &[String], line: usize) -> Option<String> {
+    headings(text)
+        .into_iter()
+        .take_while(|h| h.line <= line)
+        .last()
+        .filter(|h| h.level > 1)
+        .map(|h| h.id)
 }
 
 /// Python-Markdown's default heading slug of `title`'s text: ASCII word characters, lower case, runs of spaces and

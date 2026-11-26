@@ -12,6 +12,7 @@ pub mod config;
 mod error;
 pub mod marks;
 pub mod repo;
+pub mod review;
 pub mod sign;
 pub mod stamp;
 

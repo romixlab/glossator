@@ -492,3 +492,49 @@ fn nvim_open_goes_to_the_site_or_starts_the_preview_and_stops_it_on_exit() {
     });
     assert!(stopped, "the preview still answers after nvim quit");
 }
+
+#[test]
+fn book_export_gives_page_and_section_state_without_names_or_signatures() {
+    let Some(env) = book_env() else { return };
+    env.write(
+        "docs/a.md",
+        "# A\n\nintro\n\n## One\nfirst\nsecond\n\n## Two\nthird\n",
+    );
+    env.ok(&["stamp", "docs/a.md", "1-7"]);
+    env.write("docs/b.md", "first\nsecond\nthird\n");
+    env.ok(&["stamp", "docs/b.md", "1-3"]);
+    env.edit("docs/b.md", |l| l[1] = "second, edited".to_owned());
+    let out = env.ok(&["book", "export"]);
+    assert!(
+        !out.contains("ann@example.org") && !out.contains("ssh-ed25519") && !out.contains("sig"),
+        "{out}"
+    );
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["format"], 1);
+    let a = &v["pages"]["a.md"];
+    assert_eq!(
+        (a["lines"].as_u64(), a["read"].as_u64()),
+        (Some(7), Some(5))
+    );
+    assert_eq!(
+        a["reviewed"].as_str().map(str::len),
+        Some(10),
+        "a date only"
+    );
+    let sections: Vec<(Value, &str)> = a["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["id"].clone(), s["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        sections,
+        [
+            (Value::Null, "read"),
+            ("one".into(), "read"),
+            ("two".into(), "unread")
+        ]
+    );
+    assert_eq!(v["pages"]["b.md"]["sections"][0]["state"], "stale");
+    assert_eq!(v["pages"]["c/d.md"]["reviewed"], Value::Null);
+}

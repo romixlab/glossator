@@ -27,6 +27,7 @@ Status: ✅ done, 🚧 in progress, 🐛 known bug, 📋 planned, 💡 idea. Ids
 - **GLOSS-10 nvim-jump-unread** 📋 Jump to the next or previous unread or stale range.
 
 - **GLOSS-13 book-order** ✅ The book is `zensical.toml`'s `nav` read depth first. `glossator book next|prev|unread FILE` and `]p`, `[p`, `<prefix>n` in Neovim step through it as the site's buttons do. `glossator status --book` lists its coverage in reading order. `book.rs`.
+- **GLOSS-15 book-export** ✅ `glossator book export`: JSON per page (by its path under the docs folder) with lines read and stale, the newest stamp's date and each section's state. Only valid, trusted stamps count; no names, keys or signatures. `review.rs`.
 - **GLOSS-14 open-rendered** ✅ `glossator book url FILE --line N` , `<prefix>o` and `<prefix>O` open the page at the heading above the cursor, on the site or the local preview. The plugin starts a preview named in the user's settings and stops it on exit. `book.rs`.
 
 ## CLI
