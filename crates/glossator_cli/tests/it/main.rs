@@ -1,0 +1,308 @@
+//! The `glossator` binary driven as a person or an editor would, in a scratch git repository with its own key.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "test helpers fail the test on any error"
+)]
+#![expect(clippy::format_collect, reason = "test fixtures, built once per test")]
+
+use std::path::PathBuf;
+use std::process::{Command, Output, Stdio};
+
+use serde_json::Value;
+
+/// A scratch repository, home folder and signing key.
+struct Env {
+    _dir: tempfile::TempDir,
+    home: PathBuf,
+    repo: PathBuf,
+}
+#[expect(
+    clippy::print_stderr,
+    reason = "a skipped test says so in the test output"
+)]
+fn tool_missing(tool: &str) -> bool {
+    let missing = Command::new(tool)
+        .arg("-?")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_err();
+    if missing {
+        eprintln!("skipped: {tool} missing");
+    }
+    missing
+}
+
+impl Env {
+    /// `None` when ssh-keygen or git is missing; the test then reports itself skipped.
+    fn new() -> Option<Self> {
+        if tool_missing("ssh-keygen") || tool_missing("git") {
+            return None;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let repo = dir.path().join("repo");
+        std::fs::create_dir_all(home.join(".config/glossator")).unwrap();
+        std::fs::create_dir_all(&repo).unwrap();
+        let key = home.join("key");
+        let st = Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-C", "test", "-f"])
+            .arg(&key)
+            .status()
+            .unwrap();
+        assert!(st.success(), "ssh-keygen");
+        std::fs::write(
+            home.join(".config/glossator/config.toml"),
+            format!(
+                "reviewer = \"ann@example.org\"\nsigning_key = \"{}\"\n",
+                key.display()
+            ),
+        )
+        .unwrap();
+        let env = Self {
+            _dir: dir,
+            home,
+            repo,
+        };
+        env.git(&["init", "-q"]);
+        env.write(
+            "doc.md",
+            &(1..=30).map(|i| format!("line {i}\n")).collect::<String>(),
+        );
+        env.git(&["add", "."]);
+        env.git(&[
+            "-c",
+            "user.email=a@b",
+            "-c",
+            "user.name=a",
+            "commit",
+            "-qm",
+            "init",
+        ]);
+        Some(env)
+    }
+
+    fn command(&self, program: &str) -> Command {
+        let mut c = Command::new(program);
+        for (k, _) in std::env::vars_os() {
+            if k.to_string_lossy().starts_with("CARGO_") {
+                c.env_remove(k);
+            }
+        }
+        c.current_dir(&self.repo)
+            .env("HOME", &self.home)
+            .env("XDG_CONFIG_HOME", self.home.join(".config"))
+            .env("XDG_DATA_HOME", self.home.join(".local/share"))
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("NO_COLOR", "1");
+        c
+    }
+
+    fn git(&self, args: &[&str]) {
+        let st = self.command("git").args(args).status().unwrap();
+        assert!(st.success(), "git {args:?}");
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        std::fs::write(self.repo.join(rel), text).unwrap();
+    }
+
+    fn path(&self, rel: &str) -> PathBuf {
+        self.repo.join(rel)
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(env!("CARGO_BIN_EXE_glossator"))
+            .args(args)
+            .output()
+            .unwrap()
+    }
+
+    fn ok(&self, args: &[&str]) -> String {
+        let out = self.run(args);
+        assert!(
+            out.status.success(),
+            "glossator {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    }
+
+    fn json(&self, args: &[&str]) -> Value {
+        serde_json::from_str(&self.ok(args)).unwrap()
+    }
+
+    fn edit(&self, rel: &str, f: impl FnOnce(&mut Vec<String>)) {
+        let mut lines: Vec<String> = std::fs::read_to_string(self.path(rel))
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        f(&mut lines);
+        self.write(rel, &(lines.join("\n") + "\n"));
+    }
+}
+
+fn spans(v: &Value) -> Vec<(u64, u64)> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r[0].as_u64().unwrap(), r[1].as_u64().unwrap()))
+        .collect()
+}
+
+#[test]
+fn stamp_follows_moved_lines_and_marks_edited_ones_stale() {
+    let Some(env) = Env::new() else { return };
+    let out = env.ok(&["stamp", "doc.md", "5-12"]);
+    assert!(
+        out.contains("stamped doc.md:5-12 (8 lines) as ann@example.org"),
+        "{out}"
+    );
+    assert!(
+        out.contains("allowed_signers"),
+        "first stamp trusts the key: {out}"
+    );
+    let m = env.json(&["marks", "doc.md"]);
+    assert_eq!(spans(&m["read"]), vec![(5, 12)]);
+
+    env.edit("doc.md", |l| {
+        l.insert(0, "new top".to_owned());
+        l.insert(0, "another".to_owned());
+        l[9] = "line eight, edited".to_owned();
+    });
+    let m = env.json(&["marks", "doc.md"]);
+    assert_eq!(spans(&m["read"]), vec![(7, 9), (11, 14)]);
+    assert_eq!(spans(&m["stale"]), vec![(10, 10)]);
+    assert_eq!(m["summary"]["read"], 7);
+    assert_eq!(m["summary"]["stale"], 1);
+    assert_eq!(m["stamps"][0]["verdict"], "valid");
+
+    let s = env.json(&["status", "--json"]);
+    assert_eq!(s["files"][0]["path"], "doc.md");
+    assert_eq!(s["total"]["lines"], 32);
+}
+
+#[test]
+fn marks_from_stdin_use_the_unsaved_text() {
+    let Some(env) = Env::new() else { return };
+    env.ok(&["stamp", "doc.md", "1-3"]);
+    let mut child = env
+        .command(env!("CARGO_BIN_EXE_glossator"))
+        .args(["marks", "doc.md", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        child.stdin.as_mut().unwrap(),
+        b"inserted\nline 1\nline 2\nline 3\n",
+    )
+    .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let m: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(spans(&m["read"]), vec![(2, 4)]);
+}
+
+#[test]
+fn tampered_stamp_fails_verify_and_marks_nothing_read() {
+    let Some(env) = Env::new() else { return };
+    env.ok(&["stamp", "doc.md", "1-10"]);
+    let file = env.path(".glossator/stamps/doc.md.jsonl");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace("ann@example.org", "eve@example.org")).unwrap();
+    let out = env.run(&["verify"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("1 stamps, 0 valid, 1 not"));
+    let m = env.json(&["marks", "doc.md"]);
+    assert_eq!(spans(&m["read"]), vec![]);
+}
+
+#[test]
+fn key_missing_from_allowed_signers_does_not_count() {
+    let Some(env) = Env::new() else { return };
+    env.ok(&["stamp", "doc.md", "1-10"]);
+    assert!(env.run(&["verify"]).status.success());
+    std::fs::write(env.path(".glossator/allowed_signers"), "").unwrap();
+    let out = env.run(&["verify", "--json"]);
+    assert!(!out.status.success());
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v[0]["verdict"], "untrusted");
+    assert_eq!(env.json(&["marks", "doc.md"])["summary"]["read"], 0);
+}
+
+#[test]
+fn comments_are_listed_where_their_lines_are_and_marked_done() {
+    let Some(env) = Env::new() else { return };
+    let out = env.ok(&["comment", "add", "doc.md", "20-21", "say", "it", "plainly"]);
+    let id = out.split_whitespace().nth(1).unwrap().to_owned();
+    env.edit("doc.md", |l| l.insert(0, "top".to_owned()));
+    let ls = env.ok(&["comment", "ls"]);
+    assert_eq!(ls.trim(), format!("- {id} doc.md:21-22: say it plainly"));
+    assert!(
+        !env.path(".glossator").exists(),
+        "comments stay out of the repository"
+    );
+
+    env.ok(&["comment", "done", &id[..4]]);
+    assert_eq!(env.ok(&["comment", "ls"]).trim(), "no open comments");
+    let all = env.json(&["comment", "ls", "--all", "--json"]);
+    assert_eq!(all[0]["done"], true);
+    assert!(
+        !env.run(&["comment", "done", &id]).status.success(),
+        "a done comment is not open"
+    );
+}
+
+#[test]
+fn range_outside_the_file_is_refused() {
+    let Some(env) = Env::new() else { return };
+    let out = env.run(&["stamp", "doc.md", "25-40"]);
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("lines 25-40 are not a range of a file with 30 lines")
+    );
+    assert!(!env.run(&["stamp", "doc.md", "9-3"]).status.success());
+}
+
+#[test]
+fn file_outside_any_repository_is_refused() {
+    let Some(env) = Env::new() else { return };
+    let outside = env.home.join("loose.md");
+    std::fs::write(&outside, "x\n").unwrap();
+    let out = env.run(&["stamp", outside.to_str().unwrap(), "1"]);
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("is not inside a git repository"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn nvim_plugin_stamps_comments_and_follows_unsaved_edits() {
+    let Some(env) = Env::new() else { return };
+    if tool_missing("nvim") {
+        return;
+    }
+    env.write(
+        "doc.md",
+        &(1..=12).map(|i| format!("line {i}\n")).collect::<String>(),
+    );
+    let smoke = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../nvim/tests/smoke.lua");
+    let out = env
+        .command("nvim")
+        .env("XDG_STATE_HOME", env.home.join(".local/state"))
+        .args(["--headless", "-u", "NONE", "-i", "NONE", "-l"])
+        .arg(&smoke)
+        .arg(env!("CARGO_BIN_EXE_glossator"))
+        .arg(env.path("doc.md"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

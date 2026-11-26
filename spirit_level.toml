@@ -1,0 +1,29 @@
+# spirit_level configuration: https://github.com/romixlab/spirit_level (book: configuration)
+extends = ["big", "ai"]
+
+# Override a lint: a level and/or parameters, always with a reason, optionally an expiry.
+# [lints.crate-lines]
+# level = "deny"
+# reason = "why"
+# expires = "2027-06-30"
+
+[map.layers.lib]
+desc = "The library: anchors, stamps, signatures, comments, per-line marks"
+allow = []
+
+[map.layers.app]
+desc = "The binary: command line, printing"
+allow = ["lib"]
+
+[map.crates]
+glossator = { layer = "lib" }
+glossator_cli = { layer = "app" }
+
+[map.external]
+# the generic CLI parts: --version and completion (the binary)
+vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", role = "app" }
+vc_complete = { git = "https://github.com/vhrdtech/vhrd_cli", role = "app" }
+
+[map.forbid]
+# the library never pulls the command line's dependencies
+glossator = ["clap", "anstream"]

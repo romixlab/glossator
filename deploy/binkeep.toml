@@ -1,0 +1,6 @@
+# The binaries `just install` places through binkeep (kept releases behind ~/.local/bin, one copy on PATH).
+# `just install` puts this file as the user's drop-in (`binkeep list put glossator`) before `binkeep install`.
+
+[[set.glossator.bin]]
+name = "glossator"
+kind = "cli"

@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to glossator, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ids in parentheses refer to [FEATURES.md](FEATURES.md).
+
+## [Unreleased]
+
+### Added
+
+- Line ranges remembered by line hashes and found again after edits, by patience diff (GLOSS-1).
+- `glossator stamp`: proofread stamps signed with SSH, kept in `.glossator/stamps/` (GLOSS-2).
+- `.glossator/allowed_signers` decides whose stamps count; `glossator verify` checks every signature (GLOSS-3).
+- `glossator comment add|done|ls`: review comments kept on this PC, listed as a fix list (GLOSS-6).
+- `glossator marks`: each line read, stale or unread, as JSON for editors (GLOSS-7).
+- `glossator status`: read, stale and unread lines per file and for the repository (GLOSS-8).
+- Neovim plugin: stamp or comment a selection, signs for read and stale lines, comments in quickfix (GLOSS-9).

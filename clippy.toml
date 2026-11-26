@@ -1,0 +1,8 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+# a test may print what it saw
+allow-print-in-tests = true
+# the size lint's limit (spirit_level function-complexity)
+cognitive-complexity-threshold = 15
+# at most one bool parameter per function
+max-fn-params-bools = 1

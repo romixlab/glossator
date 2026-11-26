@@ -1,0 +1,102 @@
+[workspace]
+resolver = "3"
+members = ["crates/glossator", "crates/glossator_cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["Roman Isaikin <roman@vhrd.tech>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/romixlab/glossator"
+rust-version = "1.88"
+
+[workspace.dependencies]
+glossator = { path = "crates/glossator", version = "0.1.0" }
+
+anstream = { version = "1", default-features = false, features = ["auto"] }
+anstyle = { version = "1", default-features = false }
+clap = { version = "4.6", default-features = false, features = [
+  "std",
+  "derive",
+  "help",
+  "usage",
+  "error-context",
+  "suggestions",
+  "color",
+  "wrap_help",
+] }
+jiff = { version = "1", default-features = false, features = ["std"] }
+serde = { version = "1", default-features = false, features = [
+  "derive",
+  "std",
+] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+sha2 = { version = "0.10", default-features = false, features = ["std"] }
+similar = { version = "3", default-features = false }
+ssh-key = { version = "0.6", default-features = false, features = [
+  "std",
+  "ed25519",
+] }
+tempfile = { version = "3", default-features = false }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+toml = { version = "1", default-features = false, features = [
+  "parse",
+  "serde",
+  "std",
+] }
+# by git, no rev: Cargo.lock pins the commit, `cargo update -p NAME` moves it
+vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+vc_complete = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+cargo = { level = "warn", priority = -1 }    # manifest hygiene: feature names, wildcard versions
+multiple_crate_versions = "allow"            # syn 2 stays through ed25519-dalek\'s derive crate; deny.toml skips that tree with the same reason
+allow_attributes = "warn"                    # #[expect] fails once the lint stops firing, so an exception cannot outlive its cause
+cognitive_complexity = "warn"                # agents grow functions branch by branch; a tangled one is split
+float_cmp_const = "warn"                     # comparing a float to a constant exactly is almost always a bug
+imprecise_flops = "warn"                     # hypot, ln_1p and friends are more precise than the formula written out
+iter_over_hash_type = "warn"                 # iteration over a hash map changes order from run to run
+lossy_float_literal = "warn"                 # a float literal that does not fit its type silently becomes another number
+missing_panics_doc = "warn"                  # a public function that can panic says when in a # Panics section
+self_named_module_files = "warn"             # one module layout, mod.rs, across the workspace
+str_to_string = "warn"                       # to_owned says what happens: a copy of a borrowed str
+too_long_first_doc_paragraph = "warn"        # the first doc paragraph is one short sentence
+use_self = "warn"                            # Self follows a rename
+# the binary prints in one place; library code never does
+print_stdout = "warn"
+print_stderr = "warn"
+as_ptr_cast_mut = "warn"            # `as_ptr() as *mut` writes through a shared borrow: undefined behaviour
+dbg_macro = "warn"                  # debugging output left behind
+debug_assert_with_mut_call = "warn" # a debug_assert! that calls a &mut method makes debug and release builds behave differently
+exit = "warn"                       # process::exit skips every destructor; main returns instead
+fallible_impl_from = "warn"         # a From that can panic is a TryFrom
+get_unwrap = "warn"                 # `.get(i).unwrap()` is indexing with a worse message: index, or handle the None
+ignore_without_reason = "warn"      # an ignored test says why, or nobody knows when it may run again
+let_underscore_must_use = "warn"    # `let _ =` on a must_use value drops an error unseen
+map_err_ignore = "warn"             # `map_err(|_| ...)` throws the cause away; wrap it as the source
+mem_forget = "warn"                 # forget leaks the value and skips Drop; ManuallyDrop says it on purpose
+todo = "warn"                       # no stop-gaps: a todo!() is a panic waiting in shipped code
+undocumented_unsafe_blocks = "warn" # every unsafe block says in a SAFETY: comment why it is sound
+unimplemented = "warn"              # no stop-gaps: an unimplemented!() is a panic waiting in shipped code
+unnecessary_safety_doc = "warn"     # a # Safety section on a safe function sends readers looking for a contract that is not there
+
+[profile.dev]
+debug = false
+split-debuginfo = "unpacked"
+
+[profile.test]
+split-debuginfo = "unpacked"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# just install / just deploy: release plus incremental compilation, so a one-file change recompiles that crate only
+[profile.deploy]
+inherits = "release"
+incremental = true

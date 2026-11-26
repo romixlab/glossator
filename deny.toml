@@ -1,0 +1,19 @@
+# cargo-deny, run by spirit_level's deny-* lints at the big tier
+
+[graph]
+all-features = true
+
+[licenses]
+allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
+
+[bans]
+multiple-versions = "deny"
+skip-tree = [
+  { crate = "curve25519-dalek-derive", reason = "ed25519-dalek's derive crate parses with syn 2; clap_derive moved to syn 3" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# the generic CLI parts: vc_build (--version), vc_complete (shell completion)
+allow-git = ["https://github.com/vhrdtech/vhrd_cli"]
