@@ -306,3 +306,34 @@ fn nvim_plugin_stamps_comments_and_follows_unsaved_edits() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+#[test]
+fn key_held_by_no_agent_asks_to_unlock_it() {
+    let Some(env) = Env::new() else { return };
+    let key = env.home.join("key");
+    std::fs::remove_file(&key).unwrap();
+    std::fs::write(
+        env.home.join(".config/glossator/config.toml"),
+        format!(
+            "reviewer = \"ann@example.org\"\nsigning_key = \"{}.pub\"\n",
+            key.display()
+        ),
+    )
+    .unwrap();
+    let out = env
+        .command(env!("CARGO_BIN_EXE_glossator"))
+        .env("SSH_AUTH_SOCK", env.home.join("no-agent"))
+        .args(["stamp", "doc.md", "1"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("the key is not in ssh-agent; unlock the password manager"),
+        "{err}"
+    );
+    assert!(
+        !env.path(".glossator/stamps").exists(),
+        "no stamp without a signature"
+    );
+}

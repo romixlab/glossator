@@ -11,6 +11,9 @@ use crate::Error;
 /// SSHSIG namespace of a stamp's signature, so a signature made for git or anything else never counts as one.
 pub(crate) const NAMESPACE: &str = "glossator";
 
+/// Start of ssh-keygen's message when a `.pub` names a key that no agent holds and no private file sits beside.
+const NOT_IN_AGENT: &str = "No private key found for public key";
+
 /// File in the glossator folder listing who may sign stamps, in ssh-keygen's allowed signers format.
 pub(crate) const ALLOWED_SIGNERS: &str = "allowed_signers";
 
@@ -50,9 +53,17 @@ pub fn sign(key: &Path, msg: &[u8]) -> Result<String, Error> {
         detail: e.to_string(),
     })?;
     if !out.status.success() {
+        let said = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+        let detail = if said.starts_with(NOT_IN_AGENT) {
+            format!(
+                "{said}: the key is not in ssh-agent; unlock the password manager that holds it, or ssh-add it"
+            )
+        } else {
+            said
+        };
         return Err(Error::Tool {
             tool: tool(),
-            detail: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+            detail,
         });
     }
     String::from_utf8(out.stdout).map_err(|e| Error::Tool {

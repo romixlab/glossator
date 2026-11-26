@@ -6,6 +6,7 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ### Added
 
+- `glossator stamp` says to unlock the password manager when the signing key is not in ssh-agent (GLOSS-2).
 - Line ranges remembered by line hashes and found again after edits, by patience diff (GLOSS-1).
 - `glossator stamp`: proofread stamps signed with SSH, kept in `.glossator/stamps/` (GLOSS-2).
 - `.glossator/allowed_signers` decides whose stamps count; `glossator verify` checks every signature (GLOSS-3).
