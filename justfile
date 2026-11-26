@@ -22,7 +22,7 @@ lint:
 # Build and install glossator on this PC: through binkeep where it is on PATH, else cargo install
 install:
     cargo build --profile deploy --locked -p glossator_cli
-    if command -v binkeep >/dev/null; then binkeep list put glossator {{justfile_directory()}}/deploy/binkeep.toml && binkeep install glossator target/deploy; else cargo install --locked --path crates/glossator_cli; fi
+    if command -v binkeep >/dev/null; then binkeep list put glossator {{justfile_directory()}}/deploy/binkeep.toml && binkeep install glossator {{justfile_directory()}}/target/deploy; else cargo install --locked --path crates/glossator_cli; fi
 
 # Bring this PC up to main: refuse on local changes, pull, install, check --version against main
 deploy:
