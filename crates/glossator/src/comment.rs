@@ -1,9 +1,9 @@
 //! Review comments: notes on a line range for whoever fixes the text, kept on this PC only.
 //!
 //! Comments are not in the repository. Each repository gets a folder under the data folder, named after its root
-//! path, holding `comments/<day>.jsonl`: one file per UTC day comments were written on, one event per line, a comment
-//! added (with the lines it is about, as they were) or marked done. A comment's done mark goes into its own day's
-//! file, so a day whose comments are all dealt with can be deleted whole. An older `comments.jsonl` beside the folder
+//! path, holding `comments/<UTC quarter hour>.jsonl`: one file per 15 minutes comments were written in, one event
+//! per line, a comment added (with the lines it is about, as they were) or marked done. A comment's done mark goes
+//! into its own file, so a batch whose comments are all dealt with can be deleted whole. An older `comments.jsonl` beside the folder
 //! is still read.
 
 use std::path::{Path, PathBuf};
@@ -75,13 +75,27 @@ fn dir_of(repo: &Repo, config: &Config) -> PathBuf {
     config.data_dir.join("repos").join(format!("{name}-{tag}"))
 }
 
-/// The file of comments written at `at` (RFC 3339 UTC): `comments/2026-11-26.jsonl`.
-fn day_file(dir: &Path, at: &str) -> PathBuf {
-    dir.join("comments")
-        .join(format!("{}.jsonl", at.get(..10).unwrap_or(at)))
+/// Minutes of comments one file holds.
+const BATCH_MINUTES: u32 = 15;
+
+/// The file of comments written at `at` (RFC 3339 UTC), by its quarter hour: 05:52:05 goes into
+/// `comments/2026-11-26T05-45.jsonl`.
+fn batch_file(dir: &Path, at: &str) -> PathBuf {
+    let name = match (
+        at.get(..14),
+        at.get(14..16).and_then(|m| m.parse::<u32>().ok()),
+    ) {
+        (Some(hour), Some(min)) => format!(
+            "{}{:02}",
+            hour.replace(':', "-"),
+            min / BATCH_MINUTES * BATCH_MINUTES
+        ),
+        _ => at.replace(':', "-"),
+    };
+    dir.join("comments").join(format!("{name}.jsonl"))
 }
 
-/// The files holding comments, oldest first: the older single file, then the days.
+/// The files holding comments, oldest first: the older single file, then the batches.
 fn files(dir: &Path) -> Result<Vec<PathBuf>, Error> {
     let days = dir.join("comments");
     let mut out: Vec<PathBuf> = match std::fs::read_dir(&days) {
@@ -170,7 +184,7 @@ pub fn add(
         text: text.to_owned(),
         at: at.clone(),
     };
-    let file = day_file(&dir_of(repo, config), &at);
+    let file = batch_file(&dir_of(repo, config), &at);
     append_record(&file, &event)?;
     Ok(Comment {
         id,

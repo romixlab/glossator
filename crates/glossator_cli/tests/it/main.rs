@@ -247,20 +247,26 @@ fn comments_are_listed_where_their_lines_are_and_marked_done() {
         format!("- {id} doc.md:21-22: say it plainly\n  > line 20\n  > line 21"),
         "listed where its lines are now, quoting them as they were"
     );
-    let days = env.home.join(".local/share/glossator/repos");
-    let day = std::fs::read_dir(&days)
+    let repos = env.home.join(".local/share/glossator/repos");
+    let batches = std::fs::read_dir(&repos)
         .unwrap()
         .next()
         .unwrap()
         .unwrap()
         .path()
         .join("comments");
-    let files: Vec<_> = std::fs::read_dir(&day)
+    let files: Vec<_> = std::fs::read_dir(&batches)
         .unwrap()
         .map(|e| e.unwrap().file_name())
         .collect();
-    assert_eq!(files.len(), 1, "one file per day");
-    assert!(files[0].to_string_lossy().ends_with(".jsonl"));
+    assert_eq!(files.len(), 1, "one file per quarter hour");
+    let name = files[0].to_string_lossy().into_owned();
+    assert!(
+        name.len() == 22
+            && name[16..] == *".jsonl"
+            && ["00", "15", "30", "45"].contains(&&name[14..16]),
+        "{name}"
+    );
     assert!(
         !env.path(".glossator").exists(),
         "comments stay out of the repository"
@@ -271,11 +277,11 @@ fn comments_are_listed_where_their_lines_are_and_marked_done() {
     let all = env.json(&["comment", "ls", "--all", "--json"]);
     assert_eq!(all[0]["done"], true);
     assert_eq!(all[0]["quote"], serde_json::json!(["line 20", "line 21"]));
-    let marked: Vec<_> = std::fs::read_dir(&day).unwrap().collect();
+    let marked: Vec<_> = std::fs::read_dir(&batches).unwrap().collect();
     assert_eq!(
         marked.len(),
         1,
-        "the done mark goes into the comment's own day"
+        "the done mark goes into the comment's own file"
     );
     assert!(
         !env.run(&["comment", "done", &id]).status.success(),

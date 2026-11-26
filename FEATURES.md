@@ -14,7 +14,7 @@ Status: ✅ done, 🚧 in progress, 🐛 known bug, 📋 planned, 💡 idea. Ids
 
 ## Comments
 
-- **GLOSS-6 local-comments** ✅ `glossator comment add|done|ls`: comments on a line range kept outside the repository, per PC; each keeps the lines it is about as they were, in one file per day (`comments/<day>.jsonl`, done marks included) so a day dealt with is deleted whole; `ls` prints them where their lines are now, quoting the lines, as a fix list, or `--json`. `comment.rs`, `report.rs`.
+- **GLOSS-6 local-comments** ✅ `glossator comment add|done|ls`: comments on a line range kept outside the repository, per PC; each keeps the lines it is about as they were, in one file per 15 minutes (`comments/2026-11-26T05-45.jsonl`, UTC, done marks included) so a batch dealt with is deleted whole; `ls` prints them where their lines are now, quoting the lines, as a fix list, or `--json`. `comment.rs`, `report.rs`.
 
 ## Coverage
 
