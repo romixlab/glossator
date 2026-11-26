@@ -51,6 +51,8 @@ pub struct Section {
     pub line: usize,
     /// How much of it is read.
     pub state: SectionState,
+    /// Date of the newest stamp that still covers one of its lines, `YYYY-MM-DD`.
+    pub reviewed: Option<String>,
 }
 
 /// How much of a section is read.
@@ -134,16 +136,11 @@ fn page_review(
                 id: id.clone(),
                 line: *line,
                 state,
+                reviewed: newest(&marks, |(a, b)| a <= end && b >= *line),
             });
         }
     }
-    let reviewed = marks
-        .stamps
-        .iter()
-        .filter(|s| s.verdict == Verdict::Valid && s.kept > 0)
-        .filter_map(|s| s.at.get(..10))
-        .max()
-        .map(str::to_owned);
+    let reviewed = newest(&marks, |_| true);
     Ok(PageReview {
         lines: marks.summary.lines,
         read: marks.summary.read,
@@ -151,4 +148,15 @@ fn page_review(
         reviewed,
         sections,
     })
+}
+
+/// Day of the newest valid stamp with lines kept whose span `covers` accepts.
+fn newest(marks: &FileMarks, covers: impl Fn((usize, usize)) -> bool) -> Option<String> {
+    marks
+        .stamps
+        .iter()
+        .filter(|s| s.verdict == Verdict::Valid && s.kept > 0 && s.span.is_some_and(&covers))
+        .filter_map(|s| s.at.get(..10))
+        .max()
+        .map(str::to_owned)
 }

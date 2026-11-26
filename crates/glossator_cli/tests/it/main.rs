@@ -536,6 +536,15 @@ fn book_export_gives_page_and_section_state_without_names_or_signatures() {
         ]
     );
     assert_eq!(v["pages"]["b.md"]["sections"][0]["state"], "stale");
+    assert_eq!(
+        a["sections"][1]["reviewed"], a["reviewed"],
+        "a read section has its day"
+    );
+    assert_eq!(
+        a["sections"][2]["reviewed"],
+        Value::Null,
+        "an unread section has none"
+    );
     assert_eq!(v["pages"]["c/d.md"]["reviewed"], Value::Null);
 }
 
