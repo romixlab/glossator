@@ -32,8 +32,14 @@ local function wait_for(what, want, hl)
   end
 end
 
+if g.statusline() ~= "" then
+  fail("statusline before any stamp: " .. g.statusline())
+end
 vim.cmd("3,5GlossatorStamp")
 wait_for("stamp", "3,4,5", "GlossatorRead")
+if not vim.wait(5000, function() return g.statusline():match("^gloss 25%% · repo %d+%%$") ~= nil end, 20) then
+  fail("statusline after a stamp: " .. g.statusline())
+end
 vim.cmd("8GlossatorComment tighten this")
 wait_for("comment", "8", "GlossatorComment")
 -- Unsaved edits: two lines above, one inside the stamped range.
@@ -48,7 +54,4 @@ vim.api.nvim_win_set_cursor(0, { 10, 0 })
 vim.wait(5000, function() return vim.b[buf].glossator and #vim.b[buf].glossator.comments == 1 end, 20)
 vim.cmd("GlossatorDone")
 wait_for("done", "", "GlossatorComment")
-if g.statusline() == "" then
-  fail("statusline empty")
-end
 os.exit(0)

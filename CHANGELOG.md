@@ -6,6 +6,7 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ### Added
 
+- Neovim statusline and lualine component: file and repository coverage, shown only where glossator is used (GLOSS-9).
 - `glossator stamp` says to unlock the password manager when the signing key is not in ssh-agent (GLOSS-2).
 - Line ranges remembered by line hashes and found again after edits, by patience diff (GLOSS-1).
 - `glossator stamp`: proofread stamps signed with SSH, kept in `.glossator/stamps/` (GLOSS-2).

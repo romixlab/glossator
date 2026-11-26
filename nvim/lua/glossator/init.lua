@@ -16,7 +16,19 @@ M.config = {
   virtual_text = true,
   -- Redraw marks this long after the last change while typing.
   debounce_ms = 400,
+  -- Statusline label; the statusline shows only in repositories that use glossator.
+  status_label = "gloss",
+  -- Recompute the repository's coverage for the statusline at most this often (a stamp forces it).
+  repo_refresh_ms = 30000,
 }
+
+-- Repository coverage by root, from `glossator status --json`: { at = ms, read_percent = n }.
+local repos = {}
+
+-- Whether a repository uses glossator: it holds stamps or trusted keys.
+local function repo_in_use(root)
+  return vim.uv.fs_stat(root .. "/.glossator") ~= nil
+end
 
 local function set_highlights()
   local set = function(name, link)
@@ -108,6 +120,23 @@ local function draw(buf, marks)
   vim.b[buf].glossator = marks
 end
 
+-- Recomputes the coverage of a repository for the statusline, unless it is fresh; `force` after a stamp.
+local function refresh_repo(root, force)
+  local r = repos[root]
+  local now = vim.uv.now()
+  if r and not force and now - r.at < M.config.repo_refresh_ms then
+    return
+  end
+  repos[root] = vim.tbl_extend("force", r or {}, { at = now })
+  run({ "status", "--json" }, { cwd = root, quiet = true }, function(out)
+    local ok, s = pcall(vim.json.decode, out)
+    if ok then
+      repos[root].read_percent = s.read_percent
+      vim.cmd.redrawstatus()
+    end
+  end)
+end
+
 --- Redraws the marks of a buffer from its current text, saved or not.
 function M.refresh(buf)
   buf = buf or vim.api.nvim_get_current_buf()
@@ -120,6 +149,11 @@ function M.refresh(buf)
     local ok, marks = pcall(vim.json.decode, out)
     if ok then
       draw(buf, marks)
+      local root = vim.fs.root(file, ".git")
+      vim.b[buf].glossator_root = root
+      if root and repo_in_use(root) then
+        refresh_repo(root, false)
+      end
     end
   end)
 end
@@ -148,6 +182,10 @@ function M.stamp(first, last)
   run({ "stamp", file, lines }, { cwd = vim.fs.dirname(file) }, function(out)
     notify(vim.trim(out))
     M.refresh(buf)
+    local root = vim.fs.root(file, ".git")
+    if root then
+      refresh_repo(root, true)
+    end
   end)
 end
 
@@ -264,13 +302,44 @@ function M.status(table_)
   end)
 end
 
---- Short coverage text of the current buffer for a statusline: "42% read", or "" outside glossator.
+--- Coverage text for a statusline, "gloss 42% · 3 stale · 1 comment · repo 8%"; "" where glossator is not used.
 function M.statusline()
-  local m = vim.b.glossator
-  if not m or m.summary.lines == 0 then
+  local m, root = vim.b.glossator, vim.b.glossator_root
+  if not m or not root then
     return ""
   end
-  return string.format("%.0f%% read", m.summary.read * 100 / m.summary.lines)
+  local open = 0
+  for _, c in ipairs(m.comments) do
+    if not c.done then
+      open = open + 1
+    end
+  end
+  if open == 0 and not repo_in_use(root) then
+    return ""
+  end
+  local f = m.summary
+  local parts = { f.lines == 0 and "-" or string.format("%.0f%%", f.read * 100 / f.lines) }
+  if f.stale > 0 then
+    table.insert(parts, f.stale .. " stale")
+  end
+  if open > 0 then
+    table.insert(parts, open == 1 and "1 comment" or (open .. " comments"))
+  end
+  local r = repos[root]
+  if r and r.read_percent then
+    table.insert(parts, string.format("repo %.0f%%", r.read_percent))
+  end
+  return M.config.status_label .. " " .. table.concat(parts, " · ")
+end
+
+--- A lualine component showing [`M.statusline`], hidden where glossator is not used.
+function M.lualine()
+  return {
+    M.statusline,
+    cond = function()
+      return M.statusline() ~= ""
+    end,
+  }
 end
 
 local function commands()

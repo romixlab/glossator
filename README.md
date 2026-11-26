@@ -47,7 +47,7 @@ The plugin in `nvim/` is a thin front end over the command. With lazy.nvim:
 
 The sign column shows read lines in green and stale lines in yellow. Open comments appear as a blue mark with their text at the line's end. The marks follow unsaved edits. Stamping and commenting need the file saved, since stamps anchor to the saved text.
 
-`require("glossator").statusline()` gives "42% read" for a statusline. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`.
+`require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`.
 
 ## Settings
 
