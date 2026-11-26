@@ -59,7 +59,7 @@ The sign column shows read lines in green and stale lines in yellow. Open commen
 
 `require("glossator").statusline()` gives "gloss 42% · 3 stale · 1 comment · repo 8%" in repositories that use glossator, and nothing elsewhere. `require("glossator").lualine()` is the same as a lualine component. Commands: `:GlossatorStamp`, `:GlossatorComment`, `:GlossatorDone`, `:GlossatorComments`, `:GlossatorStatus[!]`, `:GlossatorNext`, `:GlossatorPrev`, `:GlossatorUnread`, `:GlossatorBook`, `:GlossatorOpen`.
 
-Opening a page uses the local preview (`zensical serve` at `dev_addr`, default `localhost:8000`) when it answers. When it does not and glossator's settings name a preview command for the repository, the plugin starts it, opens the page once it answers and stops it when Neovim exits. Otherwise the page opens on `site_url`.
+Opening a page uses the local preview (`zensical serve` at `dev_addr`, default `localhost:8000`) when it answers. Otherwise the plugin starts the preview command your settings name for the repository, and stops it when Neovim exits. Without one, the page opens on `site_url`.
 
 ## Settings
 
