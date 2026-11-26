@@ -1,4 +1,5 @@
-//! What a book shows of its review: per page, how much is proofread and the state of each section.
+//! What a book shows of its review: per page, how much is proofread, the state of each section and the runs of
+//! read and stale lines.
 //!
 //! Only stamps with a valid signature from a trusted key count, so building the export checks the signatures.
 //! Reviewers, keys and signatures stay out of it: they are in the repository's git history.
@@ -40,6 +41,31 @@ pub struct PageReview {
     pub reviewed: Option<String>,
     /// The page's sections in order; sections without text are left out.
     pub sections: Vec<Section>,
+    /// The read and the stale lines, as runs in order; a blank line joins a run, an unread line ends it.
+    pub runs: Vec<Run>,
+}
+
+/// Neighbouring lines in one state, read or stale, with blank lines between them.
+#[derive(Clone, Debug, Serialize)]
+pub struct Run {
+    /// First line with text, 1-based.
+    pub from: usize,
+    /// Last line with text, 1-based.
+    pub to: usize,
+    /// `read` or `stale`.
+    pub state: RunState,
+    /// Date of the newest stamp that still covers one of its lines, `YYYY-MM-DD`.
+    pub reviewed: Option<String>,
+}
+
+/// The state of a run's lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RunState {
+    /// A valid stamp covers them as they are now.
+    Read,
+    /// Changed since their stamp.
+    Stale,
 }
 
 /// A part of a page: the lines from one heading (below the title) to the next, or before the first.
@@ -140,6 +166,15 @@ fn page_review(
             });
         }
     }
+    let runs = runs(states)
+        .into_iter()
+        .map(|(from, to, state)| Run {
+            from,
+            to,
+            state,
+            reviewed: newest(&marks, |(a, b)| a <= to && b >= from),
+        })
+        .collect();
     let reviewed = newest(&marks, |_| true);
     Ok(PageReview {
         lines: marks.summary.lines,
@@ -147,7 +182,50 @@ fn page_review(
         stale: marks.summary.stale,
         reviewed,
         sections,
+        runs,
     })
+}
+
+/// `(first, last, state)` of each run of read or stale lines, 1-based; blank lines join a run.
+fn runs(states: &[LineState]) -> Vec<(usize, usize, RunState)> {
+    let mut out: Vec<(usize, usize, RunState)> = Vec::new();
+    let mut open = false;
+    for (i, s) in states.iter().enumerate() {
+        let state = match s {
+            LineState::Blank => continue,
+            LineState::Unread => {
+                open = false;
+                continue;
+            }
+            LineState::Read => RunState::Read,
+            LineState::Stale => RunState::Stale,
+        };
+        match out.last_mut() {
+            Some(last) if open && last.2 == state => last.1 = i + 1,
+            _ => out.push((i + 1, i + 1, state)),
+        }
+        open = true;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blank_lines_join_a_run_and_unread_lines_end_it() {
+        use LineState::{Blank as B, Read as R, Stale as S, Unread as U};
+        assert_eq!(
+            runs(&[R, B, R, S, U, R, B, B, R, B]),
+            [
+                (1, 3, RunState::Read),
+                (4, 4, RunState::Stale),
+                (6, 9, RunState::Read)
+            ]
+        );
+        assert_eq!(runs(&[U, B]), []);
+    }
 }
 
 /// Day of the newest valid stamp with lines kept whose span `covers` accepts.

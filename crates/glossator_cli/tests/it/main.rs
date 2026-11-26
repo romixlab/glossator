@@ -546,6 +546,33 @@ fn book_export_gives_page_and_section_state_without_names_or_signatures() {
         "an unread section has none"
     );
     assert_eq!(v["pages"]["c/d.md"]["reviewed"], Value::Null);
+    let runs: Vec<(u64, u64, &str)> = a["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r["from"].as_u64().unwrap(),
+                r["to"].as_u64().unwrap(),
+                r["state"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(runs, [(1, 7, "read")], "blank lines join the run");
+    assert_eq!(a["runs"][0]["reviewed"], a["reviewed"]);
+    let b: Vec<(u64, u64, &str)> = v["pages"]["b.md"]["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r["from"].as_u64().unwrap(),
+                r["to"].as_u64().unwrap(),
+                r["state"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(b, [(1, 1, "read"), (2, 2, "stale"), (3, 3, "read")]);
 }
 
 #[test]
