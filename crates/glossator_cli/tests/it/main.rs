@@ -538,3 +538,39 @@ fn book_export_gives_page_and_section_state_without_names_or_signatures() {
     assert_eq!(v["pages"]["b.md"]["sections"][0]["state"], "stale");
     assert_eq!(v["pages"]["c/d.md"]["reviewed"], Value::Null);
 }
+
+#[test]
+fn signing_error_wins_over_the_message_ssh_keygen_never_read() {
+    // ssh-keygen without the key may exit before it reads the message. A stand-in that exits at once, with the
+    // message of the real one (key_held_by_no_agent_asks_to_unlock_it checks that), and a message larger than a
+    // pipe holds (256 KiB with 16 KiB pages) make the write fail every time.
+    let Some(env) = Env::new() else { return };
+    let bin = env.home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake = bin.join("ssh-keygen");
+    std::fs::write(
+        &fake,
+        "#!/bin/sh\necho 'No private key found for public key \"key.pub\"' >&2\nexit 255\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    env.write(
+        "big.md",
+        &(1..=100_000)
+            .map(|i| format!("line {i}\n"))
+            .collect::<String>(),
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let out = env
+        .command(env!("CARGO_BIN_EXE_glossator"))
+        .env("PATH", path)
+        .args(["stamp", "big.md", "1-100000"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("the key is not in ssh-agent"), "{err}");
+}

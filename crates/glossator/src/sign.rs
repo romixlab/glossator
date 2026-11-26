@@ -36,18 +36,16 @@ pub fn sign(key: &Path, msg: &[u8]) -> Result<String, Error> {
             tool: tool(),
             detail: e.to_string(),
         })?;
-    child
+    // ssh-keygen may exit on a missing key before it reads the message: its own error then says more than the
+    // broken pipe, so the write's result is looked at only after it exits
+    let written = child
         .stdin
         .take()
         .ok_or_else(|| Error::Tool {
             tool: tool(),
             detail: "no stdin".to_owned(),
         })?
-        .write_all(msg)
-        .map_err(|e| Error::Tool {
-            tool: tool(),
-            detail: e.to_string(),
-        })?;
+        .write_all(msg);
     let out = child.wait_with_output().map_err(|e| Error::Tool {
         tool: tool(),
         detail: e.to_string(),
@@ -66,6 +64,10 @@ pub fn sign(key: &Path, msg: &[u8]) -> Result<String, Error> {
             detail,
         });
     }
+    written.map_err(|e| Error::Tool {
+        tool: tool(),
+        detail: e.to_string(),
+    })?;
     String::from_utf8(out.stdout).map_err(|e| Error::Tool {
         tool: tool(),
         detail: e.to_string(),
