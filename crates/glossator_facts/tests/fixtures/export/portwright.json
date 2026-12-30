@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "product": "Portwright",
+  "rev": "B",
+  "inputs": {
+    "sha256": "ce87046972e22e2f4089c930bb9baea4e43155b786ff5c820b17a506e23b6bcb",
+    "files": [
+      "portwright.kdl"
+    ]
+  },
+  "items": [
+    {
+      "kind": "group",
+      "id": "abs",
+      "label": "Absolute maximum ratings",
+      "status": {
+        "own": null,
+        "inherited": null
+      },
+      "conditions": {
+        "own": [],
+        "inherited": []
+      },
+      "sources": [],
+      "notes": [],
+      "facts": [
+        {
+          "id": "abs.vbus",
+          "name": "vbus",
+          "label": "VBUS, either port",
+          "form": "limits",
+          "unit": "V",
+          "unsettled": false,
+          "min": {
+            "state": "given",
+            "decimal": "-0.3",
+            "rounded": false,
+            "unit": "V",
+            "si": "-0.3",
+            "conditions": []
+          },
+          "typ": null,
+          "max": {
+            "state": "given",
+            "decimal": "22",
+            "rounded": false,
+            "unit": "V",
+            "si": "22",
+            "conditions": []
+          },
+          "value": null,
+          "text": null,
+          "status": {
+            "own": "target",
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [
+            {
+              "kind": "part",
+              "name": "AOZ1375DI",
+              "doc": "Rev 2.1",
+              "at": "absolute maximum ratings"
+            }
+          ],
+          "notes": [
+            {
+              "text": "steady; the 20 V TVS conducts from 22.2 V",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "steady; the 20 V TVS conducts from 22.2 V"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "abs.esd-sbu",
+          "name": "esd-sbu",
+          "label": "ESD, SBU, either connector",
+          "form": "value",
+          "unit": "kV",
+          "unsettled": false,
+          "min": null,
+          "typ": null,
+          "max": null,
+          "value": {
+            "state": "given",
+            "text": "±6 kV",
+            "unit": "kV",
+            "written": "symmetric",
+            "min": {
+              "decimal": "-6",
+              "rounded": false,
+              "unit": "kV",
+              "si": "-6000"
+            },
+            "max": {
+              "decimal": "6",
+              "rounded": false,
+              "unit": "kV",
+              "si": "6000"
+            },
+            "nominal": null,
+            "minus": null,
+            "plus": null,
+            "typ": null,
+            "alternatives": [],
+            "conditions": []
+          },
+          "text": null,
+          "status": {
+            "own": "part-limit",
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [
+            {
+              "kind": "part",
+              "name": "TPD6S300A",
+              "doc": null,
+              "at": null
+            }
+          ],
+          "notes": [
+            {
+              "text": "IEC 61000-4-2 contact",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "IEC 61000-4-2 contact"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "abs.storage",
+          "name": "storage",
+          "label": "Storage temperature",
+          "form": "limits",
+          "unit": "°C",
+          "unsettled": true,
+          "min": {
+            "state": "given",
+            "decimal": "-40",
+            "rounded": false,
+            "unit": "°C",
+            "si": "233.15",
+            "conditions": []
+          },
+          "typ": null,
+          "max": {
+            "state": "given",
+            "decimal": "85",
+            "rounded": false,
+            "unit": "°C",
+            "si": "358.15",
+            "conditions": []
+          },
+          "value": null,
+          "text": null,
+          "status": {
+            "own": "target",
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [],
+          "notes": []
+        },
+        {
+          "id": "abs.j702",
+          "name": "j702",
+          "label": "J702 pins 1, 2",
+          "form": "limits",
+          "unit": "V",
+          "unsettled": false,
+          "min": null,
+          "typ": null,
+          "max": {
+            "state": "tbd",
+            "unit": "V"
+          },
+          "value": null,
+          "text": null,
+          "status": {
+            "own": "target",
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [],
+          "notes": []
+        }
+      ]
+    },
+    {
+      "kind": "group",
+      "id": "swd",
+      "label": "SWD probe",
+      "status": {
+        "own": null,
+        "inherited": null
+      },
+      "conditions": {
+        "own": [],
+        "inherited": []
+      },
+      "sources": [],
+      "notes": [],
+      "facts": [
+        {
+          "id": "swd.protocol",
+          "name": "protocol",
+          "label": "Protocol",
+          "form": "text",
+          "unit": null,
+          "unsettled": false,
+          "min": null,
+          "typ": null,
+          "max": null,
+          "value": null,
+          "text": {
+            "state": "given",
+            "text": "CMSIS-DAP v2 (bulk), 512-byte packets",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "CMSIS-DAP v2 (bulk), 512-byte packets"
+              }
+            ]
+          },
+          "status": {
+            "own": null,
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [],
+          "notes": []
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "id": "j701",
+      "label": "J701 pinout",
+      "status": {
+        "own": null,
+        "inherited": null
+      },
+      "conditions": {
+        "own": [],
+        "inherited": []
+      },
+      "sources": [],
+      "notes": [],
+      "columns": [
+        {
+          "name": "pin",
+          "heading": "pin",
+          "type": "integer",
+          "words": [],
+          "optional": false,
+          "unit": null
+        },
+        {
+          "name": "name",
+          "heading": "name",
+          "type": "text",
+          "words": [],
+          "optional": false,
+          "unit": null
+        },
+        {
+          "name": "kind",
+          "heading": "kind",
+          "type": "one-of",
+          "words": [
+            "io",
+            "power",
+            "gnd",
+            "usb",
+            "relay"
+          ],
+          "optional": false,
+          "unit": null
+        },
+        {
+          "name": "use",
+          "heading": "use",
+          "type": "text",
+          "words": [],
+          "optional": true,
+          "unit": null
+        }
+      ],
+      "rows": [
+        {
+          "id": "j701.h0",
+          "name": "h0",
+          "cells": [
+            {
+              "state": "given",
+              "type": "integer",
+              "value": 1
+            },
+            {
+              "state": "given",
+              "type": "text",
+              "text": "H0",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "H0"
+                }
+              ]
+            },
+            {
+              "state": "given",
+              "type": "one-of",
+              "word": "io"
+            },
+            {
+              "state": "given",
+              "type": "text",
+              "text": "PB1, 3.3 V only: ADC, FDCAN2 TX",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "PB1, 3.3 V only: ADC, FDCAN2 TX"
+                }
+              ]
+            }
+          ],
+          "status": {
+            "own": null,
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [],
+          "notes": []
+        },
+        {
+          "id": "j701.gnd1",
+          "name": "gnd1",
+          "cells": [
+            {
+              "state": "given",
+              "type": "integer",
+              "value": 6
+            },
+            {
+              "state": "given",
+              "type": "text",
+              "text": "GND",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "GND"
+                }
+              ]
+            },
+            {
+              "state": "given",
+              "type": "one-of",
+              "word": "gnd"
+            },
+            null
+          ],
+          "status": {
+            "own": null,
+            "inherited": null
+          },
+          "conditions": {
+            "own": [],
+            "inherited": []
+          },
+          "sources": [],
+          "notes": []
+        }
+      ]
+    }
+  ]
+}
