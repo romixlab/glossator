@@ -14,7 +14,7 @@ use crate::support::{HEADER, fixture, read};
 fn exported(reading: Reading) -> Value {
     let document = export(&check(reading, OpenFacts::Listed));
     let json = document.unwrap_or_else(|e| panic!("{e}")).to_json();
-    serde_json::from_str(&json).unwrap()
+    serde_json::from_str(&json).expect("the document is JSON")
 }
 
 /// The first item of a file with `body` under the header.
@@ -65,7 +65,10 @@ fn problem(
     result: Result<glossator_facts::export::Document, ExportError>,
 ) -> glossator_facts::Problem {
     match result {
-        Err(ExportError::Problems(problems)) => problems.into_iter().next().unwrap(),
+        Err(ExportError::Problems(problems)) => problems
+            .into_iter()
+            .next()
+            .expect("a refusal names at least one problem"),
         other => panic!("{other:?}"),
     }
 }
@@ -199,13 +202,27 @@ fn own_and_inherited_stay_apart() {
     let [a, b] = [&group["facts"][0], &group["facts"][1]];
     assert_eq!(a["status"], json!({"own": null, "inherited": "target"}));
     assert_eq!(b["status"], json!({"own": "simulated", "inherited": null}));
-    assert!(texts(&a["conditions"]["own"]).is_empty());
+    assert_eq!(a["conditions"]["own"], json!([]));
     assert_eq!(
         texts(&a["conditions"]["inherited"]),
         ["T_amb = 25 °C", "V_IN = 12 V"]
     );
     assert_eq!(texts(&b["conditions"]["own"]), ["T_amb = 85 °C"]);
     assert_eq!(texts(&b["conditions"]["inherited"]), ["V_IN = 12 V"]);
+}
+
+/// The number says at which temperature it holds, so that of the group does not hold for the fact.
+#[test]
+fn a_condition_in_a_number_replaces_the_inherited_one() {
+    let group = item(
+        "group g label=\"G\" status=target {\n  at \"T_amb = 25 °C\"\n  at \"V_IN = 12 V\"\n  fact a label=\"A\" max=\"1 V at T_amb = 85 °C\"\n}\n",
+    );
+    let fact = &group["facts"][0];
+    assert_eq!(fact["max"]["conditions"][0]["text"], "T_amb = 85 °C");
+    assert_eq!(fact["conditions"]["own"], json!([]));
+    let inherited = fact["conditions"]["inherited"].as_array().unwrap();
+    assert_eq!(inherited.len(), 1, "{inherited:?}");
+    assert_eq!(inherited[0]["text"], "V_IN = 12 V");
 }
 
 #[test]
@@ -244,6 +261,20 @@ fn a_condition_name_of_several_letters_stays_text() {
         conditions[1]["spans"],
         json!([{"kind": "text", "text": "load_step = 2 A"}])
     );
+}
+
+/// A dot ends a word: a subscript stands in one part of the name and never reaches over the dot.
+#[test]
+fn a_dotted_condition_name_splits_as_in_a_note() {
+    for name in ["u3.V_OUT", "V_OUT.peak"] {
+        let fact = fact(&format!(
+            "fact a label=\"A\" max=\"1 V at {name} = 5 V\" {{ note \"{name} = 5 V\"; }}"
+        ));
+        let spans = &fact["max"]["conditions"][0]["spans"];
+        assert_eq!(*spans, fact["notes"][0]["spans"], "{name}");
+        let subscript = json!({"kind": "subscript", "base": "V", "sub": "OUT"});
+        assert!(spans.as_array().unwrap().contains(&subscript), "{spans}");
+    }
 }
 
 #[test]
@@ -312,38 +343,57 @@ fn a_reference_to_a_text_brings_its_marks_and_references() {
     assert_eq!(inner[3]["id"], "g.c");
 }
 
-#[test]
-fn cells_have_the_type_of_their_column() {
-    let table = item(
+/// A table with a column of each type, a row that fills them and a row that owes them.
+fn table() -> Value {
+    item(
         "table t label=\"T\" status=target {\n  column n type=integer label=\"No.\"\n  column w one-of=\"a_b c\"\n  column x\n  column v type=value unit=V\n  column o optional=#true\n  row r n=1 w=\"a_b\" x=\"{t.r.w} and {t.r.n}\" v=\"3.3 V\"\n  row s n=tbd w=c x=tbd v=tbd\n}\n",
-    );
-    let columns: Vec<_> = table["columns"].as_array().unwrap().iter().collect();
+    )
+}
+
+#[test]
+fn columns_say_what_their_cells_hold() {
+    let table = table();
+    let columns = &table["columns"];
     assert_eq!(columns[0]["heading"], "No.");
     assert_eq!(columns[1]["type"], "one-of");
     assert_eq!(columns[1]["words"], json!(["a_b", "c"]));
     assert_eq!(columns[3]["unit"], "V");
     assert_eq!(columns[4]["optional"], true);
+}
+
+#[test]
+fn cells_have_the_type_of_their_column() {
+    let table = table();
     let row = &table["rows"][0];
+    let cells = &row["cells"];
     assert_eq!(
-        row["cells"][0],
+        cells[0],
         json!({"state": "given", "type": "integer", "value": 1})
     );
     assert_eq!(
-        row["cells"][1],
+        cells[1],
         json!({"state": "given", "type": "one-of", "word": "a_b"})
     );
     // a word is no text with marks: its underscore is no subscript
-    assert_eq!(row["cells"][2]["text"], "a_b and 1");
+    assert_eq!(cells[2]["text"], "a_b and 1");
     assert_eq!(
-        row["cells"][2]["spans"][0]["spans"],
+        cells[2]["spans"][0]["spans"],
         json!([{"kind": "text", "text": "a_b"}])
     );
-    assert_eq!(row["cells"][3]["type"], "value");
-    assert_eq!(row["cells"][3]["max"]["si"], "3.3");
-    assert!(row["cells"][4].is_null());
+    assert_eq!(cells[3]["type"], "value");
+    assert_eq!(cells[3]["max"]["si"], "3.3");
+    // an index would give null for a cell that is not there
+    assert_eq!(cells.as_array().unwrap().len(), 5);
+    assert!(cells[4].is_null(), "{cells}");
     assert_eq!(row["status"]["inherited"], "target");
+}
+
+#[test]
+fn owed_cells_have_the_unit_of_their_column() {
+    let table = table();
     let owed = &table["rows"][1]["cells"];
     assert_eq!(owed[0], json!({"state": "tbd", "unit": null}));
+    assert_eq!(owed[2], json!({"state": "tbd", "unit": null}));
     assert_eq!(owed[3], json!({"state": "tbd", "unit": "V"}));
 }
 
@@ -423,6 +473,30 @@ fn a_circle_of_references_ends() {
         "group g label=\"G\" {\n  fact a label=\"A\" text=\"{g.b.text}\"\n  fact b label=\"B\" text=\"{g.a.text}\"\n}\n",
     );
     assert_eq!(problem(export(&checked)).kind, ProblemKind::Limit);
+}
+
+/// A note that leads through `count` texts, each inserting the next one.
+fn chain(count: usize) -> Checked {
+    let mut facts = format!("  fact t{count} label=\"T\" text=end\n");
+    for n in 1..count {
+        writeln!(
+            facts,
+            "  fact t{n} label=\"T\" text=\"{{g.t{}.text}}\"",
+            n + 1
+        )
+        .expect("a string takes all text");
+    }
+    let body = format!("group g label=\"G\" {{\n  note \"{{g.t1.text}}\"\n{facts}}}\n");
+    check(read(&body), OpenFacts::Listed)
+}
+
+#[test]
+fn a_reference_leads_through_32_texts_and_no_more() {
+    let document: Value = serde_json::from_str(&export(&chain(32)).unwrap().to_json()).unwrap();
+    assert_eq!(document["items"][0]["notes"][0]["text"], "end");
+    let problem = problem(export(&chain(33)));
+    assert_eq!(problem.kind, ProblemKind::Limit);
+    assert!(problem.message.contains("more than 32 texts"), "{problem}");
 }
 
 /// Eight texts that each insert the one before ten times would make 10 GB out of 100 characters.

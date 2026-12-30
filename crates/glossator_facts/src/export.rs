@@ -1164,16 +1164,23 @@ fn push_condition(spans: &mut Vec<TextSpan>, condition: &value::Condition) {
         );
         return;
     };
-    let name = match markup::subscript(name) {
-        Some((base, sub)) => TextSpan::Subscript {
-            base: base.to_owned(),
-            sub: sub.to_owned(),
-        },
-        _ => TextSpan::Text {
-            text: name.to_owned(),
-        },
-    };
-    push(spans, name);
+    // a dot ends a word, in notes too: `u3.V_OUT` has the subscript `OUT`
+    for (index, word) in name.split('.').enumerate() {
+        if index > 0 {
+            let text = ".".to_owned();
+            push(spans, TextSpan::Text { text });
+        }
+        let word = match markup::subscript(word) {
+            Some((base, sub)) => TextSpan::Subscript {
+                base: base.to_owned(),
+                sub: sub.to_owned(),
+            },
+            None => TextSpan::Text {
+                text: word.to_owned(),
+            },
+        };
+        push(spans, word);
+    }
     let text = rest.to_owned();
     push(spans, TextSpan::Text { text });
 }
