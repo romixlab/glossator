@@ -3,7 +3,10 @@
 //! An anchor keeps no text. It holds a SHA-256 of the range and a short hash per line of the range and of a few
 //! lines around it. To find the range in a newer version of the file, the stored line hashes are diffed against
 //! the file's line hashes (patience diff), the way `diff` aligns two versions of a file. Lines that still match
-//! are the range as it was; lines inside it that do not are new or changed since.
+//! are the range as it was; lines inside it that do not are new or changed since. Where its first or last line is
+//! gone, the line next to the range shows how far it reaches.
+
+use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -41,7 +44,8 @@ pub struct Location {
     pub kept: Vec<usize>,
     /// Current lines (1-based) inside the range's span that are new or changed since the anchor was taken.
     pub changed: Vec<usize>,
-    /// First and last current line of the range; `None` when none of its lines are left.
+    /// First and last current line of the range; `None` when none of its lines are left and the lines around it do
+    /// not show where it was.
     pub span: Option<(usize, usize)>,
     /// Anchored lines not found any more.
     pub lost: usize,
@@ -182,7 +186,7 @@ impl Anchor {
                 lost: 0,
             });
         }
-        Ok(Self::diffed(&range, &before, &after, current))
+        Ok(self.diffed(&range, &before, &after, current))
     }
 
     /// The 0-based start of an unchanged copy of the range: the copy with most matching context, then the one
@@ -221,10 +225,11 @@ impl Anchor {
             })
     }
 
-    fn diffed(range: &[u32], before: &[u32], after: &[u32], current: &[u32]) -> Location {
+    fn diffed(&self, range: &[u32], before: &[u32], after: &[u32], current: &[u32]) -> Location {
         let old: Vec<u32> = before.iter().chain(range).chain(after).copied().collect();
         let in_range = before.len()..before.len() + range.len();
-        // Current 0-based line of each range line still found.
+        // Current 0-based line of each old line still found, and those of the range alone.
+        let mut found: Vec<Option<usize>> = vec![None; old.len()];
         let mut matched: Vec<usize> = Vec::new();
         for op in capture_diff_slices(Algorithm::Patience, &old, current) {
             if let DiffOp::Equal {
@@ -234,19 +239,33 @@ impl Anchor {
             } = op
             {
                 for k in 0..len {
+                    found[old_index + k] = Some(new_index + k);
                     if in_range.contains(&(old_index + k)) {
                         matched.push(new_index + k);
                     }
                 }
             }
         }
+        let (from, until) = self.neighbours(&found, &in_range, current.len());
         let Some(cluster) = largest_cluster(&matched) else {
-            return Location {
-                lost: range.len(),
-                ..Location::default()
-            };
+            return replaced(range.len(), from, until);
         };
-        let (first, last) = (cluster[0], cluster[cluster.len() - 1]);
+        let (mut first, mut last) = (cluster[0], cluster[cluster.len() - 1]);
+        // An edge line that is gone was edited: the lines up to the neighbour stand in its place.
+        if found[in_range.start] != Some(first)
+            && let Some(from) = from
+            && from < first
+            && first - from <= CLUSTER_GAP_LINES_MAX
+        {
+            first = from;
+        }
+        if found[in_range.end - 1] != Some(last)
+            && let Some(until) = until
+            && until > last + 1
+            && until - last - 1 <= CLUSTER_GAP_LINES_MAX
+        {
+            last = until - 1;
+        }
         let changed = (first..=last)
             .filter(|l| cluster.binary_search(l).is_err())
             .map(|l| l + 1)
@@ -257,6 +276,44 @@ impl Anchor {
             span: Some((first + 1, last + 1)),
             lost: range.len() - cluster.len(),
         }
+    }
+
+    /// Where the range must begin and end (0-based, the end excluded) by the lines directly above and below it, each
+    /// `None` when that line is not found. A range at the file's edge has the edge for a neighbour.
+    fn neighbours(
+        &self,
+        found: &[Option<usize>],
+        in_range: &Range<usize>,
+        current_len: usize,
+    ) -> (Option<usize>, Option<usize>) {
+        let from = match in_range.start.checked_sub(1) {
+            Some(above) => found[above].map(|line| line + 1),
+            None => (self.line == 1).then_some(0),
+        };
+        let until = match found.get(in_range.end) {
+            Some(below) => *below,
+            // No line below was kept: the file ended here, unless the anchor keeps no context at all.
+            None => (in_range.start > 0).then_some(current_len),
+        };
+        (from, until)
+    }
+}
+
+/// A range of which no line is left: what stands between its two neighbours replaced it.
+fn replaced(len: usize, from: Option<usize>, until: Option<usize>) -> Location {
+    let span = match (from, until) {
+        (Some(from), Some(until))
+            if from < until && until - from <= len + CLUSTER_GAP_LINES_MAX =>
+        {
+            Some((from + 1, until))
+        }
+        _ => None,
+    };
+    Location {
+        changed: span.map_or_else(Vec::new, |(first, last)| (first..=last).collect()),
+        span,
+        lost: len,
+        ..Location::default()
     }
 }
 
@@ -324,6 +381,73 @@ mod tests {
         assert_eq!(loc.kept, vec![11, 12, 14, 15]);
         assert_eq!(loc.changed, vec![13]);
         assert_eq!(loc.lost, 1);
+    }
+
+    /// The location of lines 10 to 14 of a 50 line file after `edit`.
+    fn located(edit: impl FnOnce(&mut Vec<String>)) -> Location {
+        let f = file(50);
+        let a = Anchor::take(&f, 10, 14, 3).unwrap();
+        let mut g = f;
+        edit(&mut g);
+        a.locate(&line_hashes(&g)).unwrap()
+    }
+
+    #[test]
+    fn edited_first_and_last_lines_are_changed() {
+        let loc = located(|g| g[9] = "edited".to_owned());
+        assert_eq!(loc.span, Some((10, 14)));
+        assert_eq!(loc.changed, vec![10]);
+        let loc = located(|g| g[13] = "edited".to_owned());
+        assert_eq!(loc.span, Some((10, 14)));
+        assert_eq!(loc.changed, vec![14]);
+        assert_eq!(loc.lost, 1);
+    }
+
+    #[test]
+    fn a_line_beside_an_edited_range_stays_outside() {
+        let loc = located(|g| g.insert(9, "new above".to_owned()));
+        assert!(loc.intact());
+        let loc = located(|g| {
+            g[11] = "edited".to_owned();
+            g.insert(9, "new above".to_owned());
+        });
+        assert_eq!(loc.span, Some((11, 15)));
+        assert_eq!(loc.changed, vec![13]);
+    }
+
+    #[test]
+    fn deleted_edge_lines_are_lost_and_change_nothing() {
+        let loc = located(|g| {
+            g.remove(9);
+        });
+        assert_eq!(loc.span, Some((10, 13)));
+        assert_eq!(loc.changed, Vec::<usize>::new());
+        assert_eq!(loc.lost, 1);
+    }
+
+    #[test]
+    fn a_range_replaced_whole_is_changed_between_its_neighbours() {
+        let f = file(50);
+        let a = Anchor::take(&f, 10, 10, 3).unwrap();
+        let mut g = f;
+        g[9] = "edited".to_owned();
+        g.insert(0, "top".to_owned());
+        let loc = a.locate(&line_hashes(&g)).unwrap();
+        assert_eq!(loc.span, Some((11, 11)));
+        assert_eq!(loc.changed, vec![11]);
+        assert_eq!(loc.kept, Vec::<usize>::new());
+        assert_eq!(loc.lost, 1);
+    }
+
+    #[test]
+    fn edited_edges_of_the_file_are_changed() {
+        let f = file(5);
+        for (line, other) in [(1, 4), (5, 2)] {
+            let a = Anchor::take(&f, line.min(other), line.max(other), 3).unwrap();
+            let mut g = f.clone();
+            g[line - 1] = "edited".to_owned();
+            assert_eq!(a.locate(&line_hashes(&g)).unwrap().changed, vec![line]);
+        }
     }
 
     #[test]
