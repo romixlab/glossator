@@ -22,6 +22,35 @@ reason = "dependency bans and duplicates against deny.toml, as big's deps-strict
 level = "deny"
 reason = "crate sources against deny.toml, as big's deps-strict"
 
+# The commits of a branch are those origin's main lacks: a CI checkout of `next` has no local `main`.
+[lints.commit-body-lines]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
+[lints.commit-prose]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
+[lints.commit-subject-length]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
+[lints.fixes-tag]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
+[lints.fix-without-test]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
+[lints.commit-tested-line]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
+[lints.commit-mixed-move]
+base = "origin/main"
+reason = "work merges into origin's main; a CI checkout of next has no local main"
+
 # Override a lint: a level and/or parameters, always with a reason, optionally an expiry.
 # [lints.crate-lines]
 # level = "deny"

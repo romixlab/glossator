@@ -1,5 +1,6 @@
 # glossator
 
+[![CI](https://github.com/romixlab/glossator/actions/workflows/ci.yml/badge.svg)](https://github.com/romixlab/glossator/actions/workflows/ci.yml)
 [![spirit level](.github/spl-badge.svg)](https://spl.vhrd.tech/tiers/medium/)
 
 Mark what a person has really read. Select lines in any text file of a git repository, code or prose. Stamp them as proofread, signed with your SSH key, or leave a comment for whoever fixes them. Coverage then shows what a person has read as it is now, what changed since, and what nobody has read yet.

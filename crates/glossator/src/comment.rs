@@ -7,6 +7,7 @@
 //! is still read.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -75,21 +76,20 @@ fn dir_of(repo: &Repo, config: &Config) -> PathBuf {
     config.data_dir.join("repos").join(format!("{name}-{tag}"))
 }
 
-/// Minutes of comments one file holds.
-const BATCH_MINUTES: u32 = 15;
+/// The span of time whose comments one file holds; whole minutes.
+const BATCH: Duration = Duration::from_mins(15);
 
 /// The file of comments written at `at` (RFC 3339 UTC), by its quarter hour: 05:52:05 goes into
 /// `comments/2026-11-26T05-45.jsonl`.
 fn batch_file(dir: &Path, at: &str) -> PathBuf {
     let name = match (
         at.get(..14),
-        at.get(14..16).and_then(|m| m.parse::<u32>().ok()),
+        at.get(14..16).and_then(|m| m.parse::<u64>().ok()),
     ) {
-        (Some(hour), Some(min)) => format!(
-            "{}{:02}",
-            hour.replace(':', "-"),
-            min / BATCH_MINUTES * BATCH_MINUTES
-        ),
+        (Some(hour), Some(min)) => {
+            let batch = BATCH.as_secs() / 60;
+            format!("{}{:02}", hour.replace(':', "-"), min / batch * batch)
+        }
         _ => at.replace(':', "-"),
     };
     dir.join("comments").join(format!("{name}.jsonl"))
