@@ -1,0 +1,6 @@
+// expect 4:36 value: Volts
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    fact vin label="Input" max="22 Volts"
+    fact b label="B" max="5 V" { note "below {abs.vin.max}"; }
+}

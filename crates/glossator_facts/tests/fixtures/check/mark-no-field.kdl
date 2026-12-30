@@ -1,0 +1,7 @@
+// expect 5:21 syntax: `{vin}` is no reference
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    fact vin label="Input" max="22 V" {
+        note "up to {vin}"
+    }
+}

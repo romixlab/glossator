@@ -1,0 +1,16 @@
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings, {not a mark" status=target {
+    note "all at `{no.such.id}`, for V_IH see {abs.vih.max}"
+    fact vih label="V_IH" max="2 V"
+    fact out label="Output" value="5 V ±1 %"
+    fact later label="Later" max=tbd unit="V" { note "is {abs.later.max}"; }
+    fact kind label="Kind" text="{abs.out.value}, {j1.a.pin}, {j1.a.kind}, {j1.a.use}, {j1.a.level}"
+    fact both label="Both" text="{abs.kind.text} and {abs.kind.text}"
+}
+table j1 label="J1" status=target {
+    column pin type=integer
+    column kind one-of="io gnd"
+    column use
+    column level type=value
+    row a pin=1 kind=io use=tbd level="3.3 V"
+}

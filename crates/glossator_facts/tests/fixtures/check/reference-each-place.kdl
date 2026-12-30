@@ -1,0 +1,17 @@
+// expect 9:11 reference: no `no.group`
+// expect 10:47 reference: no `no.fact`
+// expect 11:34 reference: no `no.text`
+// expect 14:11 reference: no `no.table`
+// expect 16:16 reference: no `no.cell`
+// expect 16:39 reference: no `no.row`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    note "{no.group.max}"
+    fact vin label="Input" max="22 V" { note "{no.fact.max}"; }
+    fact kind label="Kind" text="{no.text.max}"
+}
+table j1 label="J1" {
+    note "{no.table.max}"
+    column use
+    row a use="{no.cell.max}" { note "{no.row.max}"; }
+}
