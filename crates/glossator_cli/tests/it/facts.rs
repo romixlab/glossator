@@ -200,6 +200,17 @@ fn a_file_two_patterns_name_is_read_once() {
 }
 
 #[test]
+fn a_link_to_a_missing_file_is_a_problem_and_not_skipped() {
+    let Some(env) = facts_env() else { return };
+    std::os::unix::fs::symlink("gone.kdl", env.path("spec/link.kdl")).unwrap();
+    let out = stdout(&fails(&env, &["facts", "check"]));
+    assert!(
+        out.contains("spec/link.kdl:1:1: the file cannot be read"),
+        "{out}"
+    );
+}
+
+#[test]
 fn ls_gives_id_status_label_and_value() {
     let Some(env) = facts_env() else { return };
     let out = env.ok(&["facts", "ls"]);
@@ -249,6 +260,8 @@ fn show_gives_sources_and_who_refers_to_the_fact() {
     has_line(&pin, "referred to nowhere");
     let group = env.ok(&["facts", "show", "abs"]);
     has_line(&group, "abs.surge estimate Surge current max tbd A");
+    // no reference can name a group, so "nowhere" would say nothing about its facts
+    assert!(!group.contains("referred to"), "{group}");
 }
 
 #[test]
@@ -276,6 +289,16 @@ fn export_is_the_same_on_stdout_and_in_a_file_which_is_written_only_when_changed
     env.write("spec/power.kdl", &POWER.replace("22 V", "24 V"));
     assert_eq!(env.ok(&args), "wrote facts.json\n");
     assert_ne!(read(&env, "facts.json"), json);
+}
+
+#[test]
+fn export_on_stdout_loses_no_character() {
+    let Some(env) = facts_env() else { return };
+    env.ok(&["facts", "set", "abs.surge", "label", "a\u{7f}b"]);
+    let document = env.json(&["facts", "export"]);
+    assert!(document.to_string().contains("a\u{7f}b"), "{document}");
+    env.ok(&["facts", "export", "--out", "facts.json"]);
+    assert_eq!(read(&env, "facts.json"), env.ok(&["facts", "export"]));
 }
 
 #[test]
@@ -346,6 +369,26 @@ fn set_that_does_not_pass_the_check_changes_nothing() {
 }
 
 #[test]
+fn set_to_nothing_says_that_the_field_is_removed() {
+    let Some(env) = facts_env() else { return };
+    let out = env.ok(&["facts", "set", "abs.storage", "max", ""]);
+    assert_eq!(out, "removed max of abs.storage in spec/power.kdl\n");
+    assert!(!read(&env, "spec/power.kdl").contains("85 °C"));
+    let out = env.ok(&["facts", "set", "abs.storage", "max", ""]);
+    assert_eq!(out, "abs.storage has no max\n");
+    let out = env.ok(&["facts", "set", "abs.storage", "min", "-40 °C"]);
+    assert_eq!(out, "abs.storage min is that already\n");
+}
+
+#[test]
+fn set_of_an_unknown_field_of_a_broken_fact_lists_no_fields() {
+    let Some(env) = facts_env() else { return };
+    env.write("spec/power.kdl", &POWER.replace("22 V", "22 nonsense"));
+    let err = stderr(&fails(&env, &["facts", "set", "abs.vbus", "colour", "red"]));
+    assert_eq!(err, "error: `abs.vbus` has no field `colour`\n");
+}
+
+#[test]
 fn fmt_check_only_names_the_files_and_fmt_writes_them() {
     let Some(env) = facts_env() else { return };
     env.ok(&["facts", "fmt"]);
@@ -407,6 +450,14 @@ fn a_stamp_without_lines_needs_a_known_id() {
     );
     let err = stderr(&fails(&env, &["stamp", "abs.gone"]));
     assert!(err.contains("there is no fact `abs.gone`"), "{err}");
+    // a folder has no lines
+    let err = stderr(&fails(&env, &["stamp", "spec"]));
+    assert!(err.contains("there is no fact `spec`"), "{err}");
+    // the fact files have nothing to do with a file that lacks its lines
+    let config = CONFIG.replace("spec/*.kdl", "specs/*.kdl");
+    env.write(".glossator/config.toml", &config);
+    let err = stderr(&fails(&env, &["stamp", "doc.md"]));
+    assert!(err.contains("doc.md needs lines"), "{err}");
     assert!(!env.path(".glossator/stamps").exists());
 }
 
@@ -440,6 +491,8 @@ fn fields_and_statuses_complete_for_the_typed_id() {
     assert!(!values(&columns).contains(&"max"), "{columns:?}");
     let status = offered(&env, &["facts", "set", "abs.vbus", "status", "m"]);
     assert_eq!(values(&status), ["measured"]);
+    let flag = offered(&env, &["facts", "set", "abs.storage", "unsettled", ""]);
+    assert_eq!(values(&flag), ["true", "false"]);
     let kinds = offered(&env, &["facts", "set", "j1.p1", "kind", ""]);
     for word in ["power", "gnd", "tbd"] {
         assert!(values(&kinds).contains(&word), "{word}: {kinds:?}");
