@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/glossator", "crates/glossator_cli"]
+members = ["crates/glossator", "crates/glossator_cli", "crates/glossator_facts"]
 
 [workspace.package]
 version = "0.1.0"
@@ -8,7 +8,7 @@ edition = "2024"
 authors = ["Roman Isaikin <roman@vhrd.tech>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/romixlab/glossator"
-rust-version = "1.88"
+rust-version = "1.95"
 
 [workspace.dependencies]
 glossator = { path = "crates/glossator", version = "0.1.0" }
@@ -26,12 +26,14 @@ clap = { version = "4.6", default-features = false, features = [
   "wrap_help",
 ] }
 jiff = { version = "1", default-features = false, features = ["std"] }
+kdl = { version = "6.7", default-features = false, features = ["span"] }
 serde = { version = "1", default-features = false, features = [
   "derive",
   "std",
 ] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 sha2 = { version = "0.10", default-features = false, features = ["std"] }
+si_dynamic = { git = "https://github.com/romixlab/napier", branch = "s/30dec2026-si-values", default-features = false }
 similar = { version = "3", default-features = false }
 ssh-key = { version = "0.6", default-features = false, features = [
   "std",

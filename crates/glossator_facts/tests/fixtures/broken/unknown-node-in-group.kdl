@@ -1,0 +1,5 @@
+// expect 4:5 unknown: `fakt`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fakt vin label="Input"
+}

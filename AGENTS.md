@@ -4,7 +4,7 @@ glossator marks what a person has read in a git repository. It keeps signed proo
 
 ## Records
 
-- [FEATURES.md](FEATURES.md) is the only status tracker, ids `GLOSS-N`. Read the area before starting; update it in the same commit as the code. Name ids with their slug when talking to people: `GLOSS-1 line-anchors`.
+- [FEATURES.md](FEATURES.md) is the only status tracker, ids `GLOSS-N`, and `FACT-N` for fact files. Read the area before starting; update it in the same commit as the code. Name ids with their slug when talking to people: `GLOSS-1 line-anchors`.
 - [CHANGELOG.md](CHANGELOG.md): one line per user-visible change under `## [Unreleased]`, 20 words at most, with the id.
 - Design notes and review rounds do not live here; this repo holds docs of the feature as it is.
 
@@ -14,6 +14,7 @@ glossator marks what a person has read in a git repository. It keeps signed proo
 |---|---|
 | `crates/glossator` | library: `anchor` (line hashes, relocation by patience diff), `stamp` (signed records), `sign` (SSHSIG, allowed signers), `comment` (local events), `marks` (per-line state), `config`, `repo` |
 | `crates/glossator_cli` | binary `glossator`: `main.rs` (clap, commands), `report.rs` (comment ls, status, verify) |
+| `crates/glossator_facts` | library for fact files, on its own: `model`, `reader` (KDL to model, all problems), `place` (spans, lines), `value` (the only caller of `si_dynamic`); a new error gets a file in `tests/fixtures/broken` |
 | `nvim/lua/glossator/init.lua` | Neovim plugin, Lua; calls the binary, keeps no state of its own |
 | `nvim/tests/smoke.lua` | headless plugin check, run by the CLI's integration tests |
 | `deploy/binkeep.toml` | the binkeep set `just install` uses |

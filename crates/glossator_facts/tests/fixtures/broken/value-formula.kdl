@@ -1,0 +1,5 @@
+// expect 4:37 value: 0.7 * V_IO
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="0.7 * V_IO" status=target
+}

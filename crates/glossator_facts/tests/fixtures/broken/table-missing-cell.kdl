@@ -1,0 +1,7 @@
+// expect 6:5 missing: `name`
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column pin type=integer
+    column name
+    row a pin=1
+}

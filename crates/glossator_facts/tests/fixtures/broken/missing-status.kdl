@@ -1,0 +1,5 @@
+// expect 4:5 missing: `status`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V"
+}

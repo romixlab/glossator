@@ -1,0 +1,5 @@
+// expect 4:20 type: empty
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="" max="22 V" status=target
+}

@@ -34,3 +34,24 @@ Status: ✅ done, 🚧 in progress, 🐛 known bug, 📋 planned, 💡 idea. Ids
 
 - **GLOSS-11 live-completion** 📋 Completion of comment ids with their text for `comment done`.
 - **GLOSS-12 chunk-stamps** 💡 Stamps on chunks the tool picks (Markdown sections and paragraphs, code items) beside free line ranges.
+
+## Fact files
+
+A product's facts (ratings, pinouts, limits), written once in KDL 2 and read by every document that states them. Library: `crates/glossator_facts`.
+
+- **FACT-1 fact-reader** ✅ `read_files` turns fact files into a model of groups, facts, tables and rows, each with its file and byte span. An unknown node, property, status or column is an error. Every error of every file is collected in one run, with file, line and column. `reader/`, `model.rs`.
+- **FACT-2 fact-ids** ✅ An id is a path of two parts, `abs.vbus`: lower case letters, digits and `-`, unique over all files. An id declared twice names its first place. `FactSet::get` finds an element by id. `reader/mod.rs`, `model.rs`.
+- **FACT-3 fact-forms** ✅ A fact is `min`/`typ`/`max`, or `value`, or `text`. `tbd` means owed, in a fact and in a cell; `unit` is needed where no other bound gives it. `unsettled` marks a number not decided. `reader/fact.rs`.
+- **FACT-4 fact-values** ✅ Numbers and units are read by `si_dynamic`: exact, with tolerances and ranges. A value that does not parse, different dimensions in one fact, min above typ or typ above max is an error at its place. So is a formula, and `MS/s`, where `MSa/s` is meant. `value.rs`.
+- **FACT-5 status-and-sources** ✅ `status`, `source` and `note` on a fact, row, group or table. A number needs a status, its own or that of its group or table; own and inherited stay apart in the model. A measured number needs a source of its own. `reader/details.rs`.
+- **FACT-6 fact-conditions** ✅ `at` children on a fact, row, group or table. An item inherits the conditions of its group or table; one of its own replaces the inherited one of the same name. `model.rs`, `value.rs`.
+- **FACT-7 fact-tables** ✅ A table declares its columns: text, integer, value or one-of, with an optional header text. Each row is checked against them. `reader/table.rs`.
+- **FACT-8 fact-limits** ✅ 4 MiB per file, 10,000 facts and rows over all files, braces 8 deep. A file over a limit is an error, never a crash. `reader/mod.rs`, `reader/scan.rs`.
+- **FACT-9 note-markup** 📋 Notes are split into text, code (`` `x` ``), subscripts (`V_IH`) and references (`{abs.vbus.max}`).
+- **FACT-10 fact-references** 📋 A reference to a fact or field that does not exist, and a circle of references, are errors at the reference.
+- **FACT-11 facts-check** 📋 `glossator facts check`: every error of all fact files, and the list of `tbd` and `unsettled` facts; `--no-tbd` makes those errors. The files are named in `.glossator/config.toml`: `[facts] files = ["spec/*.kdl"]`.
+- **FACT-12 facts-ls-show** 📋 `glossator facts ls [--tbd]`: ids with label, value and status. `glossator facts show ID`: one fact whole, with its sources and the facts that refer to it.
+- **FACT-13 facts-export** 📋 `glossator facts export [--out FILE] [--check]`: one JSON document in file order, the same bytes for the same input, with its version and the hash of its inputs. A number has its decimal text, unit and exact SI value; notes are spans with references resolved. `--check` fails when FILE is out of date.
+- **FACT-14 facts-set** 📋 `glossator facts set ID FIELD VALUE` changes one field in place. Comments and layout stay; a change that fails the check is refused.
+- **FACT-15 facts-fmt** 📋 `glossator facts fmt [--check]`: canonical layout; comments stay.
+- **FACT-16 fact-stamps** 📋 `glossator stamp` takes a fact id in place of line numbers; the stamp goes stale when the fact changes.

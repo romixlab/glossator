@@ -1,0 +1,5 @@
+// expect 4:32 order: between
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" typ="4 V" max="3 V" status=target
+}

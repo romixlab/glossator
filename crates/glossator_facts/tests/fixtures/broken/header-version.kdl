@@ -1,0 +1,2 @@
+// expect 2:15 unknown: version 2
+facts version=2 product="Lamp" rev="A"

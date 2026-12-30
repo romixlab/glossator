@@ -1,0 +1,5 @@
+// expect 4:42 dimension: compared
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" min="1 V" max="2 A" status=target
+}

@@ -1,0 +1,5 @@
+// expect 4:46 form: `min` has the unit
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" min="1 V" max=tbd unit="V" status=target
+}

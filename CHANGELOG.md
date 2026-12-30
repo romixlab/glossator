@@ -6,6 +6,7 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ### Added
 
+- Library `glossator_facts`: reads a product's facts from KDL files, with every error at its line and column (FACT-1).
 - Comments quote the lines they are about, in `comment ls` and as `quote` in `--json` (GLOSS-6).
 - Comments go into one file per 15 minutes, done marks included, to delete a batch whole (GLOSS-6).
 - `glossator book export`: proofread state per page, section and run of lines, as JSON for the book (GLOSS-15).

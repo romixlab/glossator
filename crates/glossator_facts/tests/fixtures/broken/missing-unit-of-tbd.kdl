@@ -1,0 +1,5 @@
+// expect 4:28 missing: `unit`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max=tbd status=target
+}

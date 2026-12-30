@@ -1,0 +1,6 @@
+// expect 4:14 form: type=value
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column v unit="V"
+    row a v=x
+}

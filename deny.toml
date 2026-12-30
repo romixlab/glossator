@@ -10,10 +10,14 @@ allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
 multiple-versions = "deny"
 skip-tree = [
   { crate = "curve25519-dalek-derive", reason = "ed25519-dalek's derive crate parses with syn 2; clap_derive moved to syn 3" },
+  { crate = "winnow@0.7", reason = "kdl 6.7 parses with winnow 0.7; toml moved to winnow 1" },
 ]
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# the generic CLI parts: vc_build (--version), vc_complete (shell completion)
-allow-git = ["https://github.com/vhrdtech/vhrd_cli"]
+# the generic CLI parts: vc_build (--version), vc_complete (shell completion); the values of fact files: si_dynamic
+allow-git = [
+  "https://github.com/vhrdtech/vhrd_cli",
+  "https://github.com/romixlab/napier",
+]

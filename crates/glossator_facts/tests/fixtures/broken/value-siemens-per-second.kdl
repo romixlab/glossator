@@ -1,0 +1,5 @@
+// expect 4:34 value: MSa/s
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact rate label="Rate" value="2.5 MS/s" status=target
+}
