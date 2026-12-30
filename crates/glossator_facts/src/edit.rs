@@ -14,7 +14,8 @@ use kdl::{KdlDocument, KdlEntry, KdlIdentifier, KdlNode, KdlValue};
 use crate::ProblemKind::{Duplicate, File, Form};
 use crate::check::{OpenFacts, check};
 use crate::reader::scan;
-use crate::{FactSet, FileIndex, Problem, Source, Span, read_sources, read_text};
+use crate::value::{self, UnitExpr};
+use crate::{FactSet, FileIndex, Problem, Source, Span, Text, read_sources, read_text};
 
 /// The word for something that is owed.
 const OWED: &str = "tbd";
@@ -30,6 +31,8 @@ const FACT_ORDER: [&str; 9] = [
     "status",
     "unsettled",
 ];
+/// The properties of a fact that are numbers and share one unit.
+const NUMBERS: [&str; 4] = ["min", "typ", "max", "value"];
 const COLUMN_ORDER: [&str; 5] = ["label", "type", "one-of", "optional", "unit"];
 const INDENT: &str = "    ";
 
@@ -49,7 +52,8 @@ pub enum EditError {
     NoElement,
     /// The element has no field of this name.
     NoField,
-    /// The change would bring these problems; their places are those of the changed text.
+    /// The change would bring these problems. Their places are those of the changed text; for a unit that does not
+    /// go with the ones there, the place of that other unit in the text as it is.
     Refused(Vec<Problem>),
     /// A file is not KDL, or could not be read.
     NotKdl(Problem),
@@ -76,8 +80,10 @@ impl std::error::Error for EditError {}
 /// The fields are those of the element's node: `label` and `status` of a group or table; `label`, `min`, `typ`,
 /// `max`, `value`, `text`, `unit`, `status` and `unsettled` of a fact; `status` and the columns of a row.
 ///
-/// - `tbd V` for a number means that it is owed, in volts: `unit` is written too, for a cell at its column.
-/// - A number that is no longer owed takes the `unit` of its fact away.
+/// - `tbd V` for a number means that it is owed, in volts. `unit` is written too, for a cell at its column, unless
+///   another number of the fact has that unit already. A unit that differs from the one there is refused.
+/// - A number that is no longer owed takes the `unit` of its fact away. It has to fit that unit while another
+///   number is still owed in it.
 /// - An empty `value` removes the field, and so does `false` for `unsettled`.
 ///
 /// Problems the files had before do not stand in the way, so a broken file can be mended step by step.
@@ -109,10 +115,20 @@ pub fn set(set: &FactSet, id: &str, field: &str, value: &str) -> Result<Edit, Ed
     } else {
         change.put(place.node, &order, field, &kind.literal(value));
         match (kind, owed(value)) {
-            (FieldKind::Number, Some(Owed { unit: Some(unit) })) => {
-                change.put(place.node, &order, "unit", &FieldKind::Text.literal(unit));
+            (FieldKind::Number, state) => {
+                let fact = Fact {
+                    set,
+                    file: declared.file,
+                    node: place.node,
+                };
+                match fact.unit_with(field, value, state)? {
+                    UnitChange::Keep => {}
+                    UnitChange::Write(unit) => {
+                        change.put(place.node, &order, "unit", &FieldKind::Text.literal(unit));
+                    }
+                    UnitChange::Remove => change.remove(place.node, "unit"),
+                }
             }
-            (FieldKind::Number, None) => change.remove(place.node, "unit"),
             (FieldKind::Quantity(column), Some(Owed { unit: Some(unit) })) => {
                 column_unit(set, declared.file, column, unit)?;
                 change.put(
@@ -242,20 +258,136 @@ fn column_unit(
     let Some(entry) = property(column, "unit") else {
         return Ok(());
     };
-    let there = entry.value().as_string();
-    if there == Some(unit) {
+    if is_unit(set, file, entry, unit) {
         return Ok(());
     }
-    let written = value_range(entry);
-    let span = Span {
-        file,
-        start: written.start,
-        end: written.end,
-    };
     let message = format!(
         "the column has a `unit` for all its cells already, not `{unit}`; write only `{OWED}`"
     );
-    Err(EditError::Refused(vec![set.problem(Form, span, message)]))
+    Err(refused_at(set, file, entry, message))
+}
+
+/// A fact's node, in the set it was read into.
+struct Fact<'d> {
+    set: &'d FactSet,
+    file: FileIndex,
+    node: &'d KdlNode,
+}
+
+/// What happens to a fact's `unit` when one of its numbers changes.
+enum UnitChange<'v> {
+    Keep,
+    Write(&'v str),
+    Remove,
+}
+
+/// A number of a fact: its name and where it is written.
+type Number<'d> = (&'static str, &'d KdlEntry);
+
+impl<'d> Fact<'d> {
+    /// What `unit` needs when the number `field` becomes `value`, which is owed as `state` says.
+    fn unit_with<'v>(
+        &self,
+        field: &str,
+        value: &str,
+        state: Option<Owed<'v>>,
+    ) -> Result<UnitChange<'v>, EditError> {
+        let (open, written): (Vec<Number<'d>>, Vec<Number<'d>>) = NUMBERS
+            .into_iter()
+            .filter(|key| *key != field)
+            .filter_map(|key| Some((key, property(self.node, key)?)))
+            .partition(|(_, entry)| entry.value().as_string() == Some(OWED));
+        // the unit that is written, and a number that is owed in it
+        let shared = property(self.node, "unit").zip(open.first().copied());
+        match state {
+            Some(Owed { unit: None }) => Ok(UnitChange::Keep),
+            Some(Owed { unit: Some(unit) }) if written.is_empty() => {
+                if let Some((entry, (key, _))) = shared
+                    && !is_unit(self.set, self.file, entry, unit)
+                {
+                    let message = format!(
+                        "`{key}` is {OWED} in this `unit`, not in `{unit}`; write only `{OWED}`"
+                    );
+                    return Err(refused_at(self.set, self.file, entry, message));
+                }
+                Ok(UnitChange::Write(unit))
+            }
+            Some(Owed { unit: Some(unit) }) => {
+                for number in written {
+                    self.is_in(number, unit)?;
+                }
+                Ok(UnitChange::Remove)
+            }
+            None => {
+                if let Some((entry, number)) = shared {
+                    self.fits_owed(value, entry, number)?;
+                }
+                Ok(UnitChange::Remove)
+            }
+        }
+    }
+
+    /// Refuses a number that is written in another unit than `unit`.
+    fn is_in(&self, (key, entry): Number<'d>, unit: &str) -> Result<(), EditError> {
+        // one that is no quantity has a problem of its own
+        if let Some(text) = text_of(self.set, self.file, entry)
+            && let Ok(there) = value::quantity(text)
+            && !names(unit, there.value.unit(), there.text.span)
+        {
+            let message = format!(
+                "`{key}` is `{}`, not in `{unit}`; write only `{OWED}`",
+                there.text.value
+            );
+            return Err(refused_at(self.set, self.file, entry, message));
+        }
+        Ok(())
+    }
+
+    /// Refuses a new `value` that is no quantity of the `unit` in which another number is owed.
+    fn fits_owed(
+        &self,
+        value: &str,
+        unit: &KdlEntry,
+        (key, _): Number<'d>,
+    ) -> Result<(), EditError> {
+        if let Some(text) = text_of(self.set, self.file, unit)
+            && let Ok(shared) = value::unit(text)
+            && let Ok(number) = value::quantity(Text::new(value, value, shared.text.span))
+            && number.value.min_in(&shared.expr).is_err()
+        {
+            let message = format!("`{key}` is {OWED} in this `unit`, which `{value}` does not fit");
+            return Err(refused_at(self.set, self.file, unit, message));
+        }
+        Ok(())
+    }
+}
+
+/// A refusal because of an entry that is there.
+fn refused_at(set: &FactSet, file: FileIndex, entry: &KdlEntry, message: String) -> EditError {
+    let span = value_span(file, entry);
+    EditError::Refused(vec![set.problem(Form, span, message)])
+}
+
+/// Whether a `unit` property is the unit called `name`, in this or another spelling.
+fn is_unit(set: &FactSet, file: FileIndex, entry: &KdlEntry, name: &str) -> bool {
+    entry.value().as_string() == Some(name)
+        || text_of(set, file, entry)
+            .and_then(|text| value::unit(text).ok())
+            .is_some_and(|there| names(name, &there.expr, there.text.span))
+}
+
+/// Whether `name` is a spelling of the unit: `ohm` of `Ω`.
+fn names(name: &str, unit: &UnitExpr, span: Span) -> bool {
+    // a product can be put together in two ways and still be written as one text
+    value::unit(Text::new(name, name, span))
+        .is_ok_and(|named| named.expr == *unit || named.expr.to_string() == unit.to_string())
+}
+
+/// The string of an entry with its place.
+fn text_of(set: &FactSet, file: FileIndex, entry: &KdlEntry) -> Option<Text> {
+    let span = value_span(file, entry);
+    let written = &set.file(span).text[span.range()];
+    Some(Text::new(entry.value().as_string()?, written, span))
 }
 
 /// An element's node in a fresh parse.
@@ -469,6 +601,11 @@ fn value_range(entry: &KdlEntry) -> Range<usize> {
     end - len..end
 }
 
+fn value_span(file: FileIndex, entry: &KdlEntry) -> Span {
+    let Range { start, end } = value_range(entry);
+    Span { file, start, end }
+}
+
 /// Text to put in place of a range; an empty range is an insertion.
 struct Splice {
     range: Range<usize>,
@@ -511,9 +648,11 @@ impl Change<'_> {
         });
     }
 
-    /// Removes a property, if it is there, with the spaces before it.
+    /// Removes a property with the spaces before it, each time it is given: the second one would hold without the
+    /// first.
     fn remove(&mut self, node: &KdlNode, key: &str) {
-        if let Some(entry) = property(node, key) {
+        let named = |e: &&KdlEntry| e.name().is_some_and(|name| name.value() == key);
+        for entry in node.entries().iter().filter(named) {
             let (start, len) = (entry.span().offset(), entry.span().len());
             let kept = self.text[..start].trim_end_matches([' ', '\t']).len();
             self.splices.push(Splice {
