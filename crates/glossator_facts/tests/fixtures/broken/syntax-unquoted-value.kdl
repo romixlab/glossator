@@ -1,0 +1,5 @@
+// expect 4:32 syntax: needs quotes
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max=22V status=target
+}

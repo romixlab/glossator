@@ -1,0 +1,5 @@
+// expect 4:28 unknown: `colour`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" colour="1 V" max="22 V" status=target
+}

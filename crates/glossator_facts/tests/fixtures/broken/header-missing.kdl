@@ -1,0 +1,4 @@
+// expect 2:1 missing: starts with
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V" status=target
+}

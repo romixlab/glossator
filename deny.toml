@@ -10,6 +10,7 @@ allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
 multiple-versions = "deny"
 skip-tree = [
   { crate = "curve25519-dalek-derive", reason = "ed25519-dalek's derive crate parses with syn 2; clap_derive moved to syn 3" },
+  { crate = "winnow@0.7", reason = "kdl 6.7 parses with winnow 0.7; toml moved to winnow 1" },
 ]
 
 [sources]

@@ -1,0 +1,6 @@
+// expect 4:26 form: `type`
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column pin type=text one-of="a b"
+    row a pin=a
+}

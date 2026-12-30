@@ -1,0 +1,27 @@
+facts version=1 product="Portwright" rev="B"
+
+group abs label="Absolute maximum ratings" {
+    fact vbus label="VBUS, either port" min="-0.3 V" max="22 V" status=target {
+        note "steady; the 20 V TVS conducts from 22.2 V"
+        source part=AOZ1375DI doc="Rev 2.1" at="absolute maximum ratings"
+    }
+    fact esd-sbu label="ESD, SBU, either connector" value="±6 kV" status=part-limit {
+        note "IEC 61000-4-2 contact"
+        source part=TPD6S300A
+    }
+    fact storage label="Storage temperature" min="-40 °C" max="85 °C" status=target unsettled=#true
+    fact j702 label="J702 pins 1, 2" max=tbd unit="V" status=target
+}
+
+group swd label="SWD probe" {
+    fact protocol label="Protocol" text="CMSIS-DAP v2 (bulk), 512-byte packets"
+}
+
+table j701 label="J701 pinout" {
+    column pin type=integer
+    column name
+    column kind one-of="io power gnd usb relay"
+    column use optional=#true
+    row h0 pin=1 name="H0" kind=io use="PB1, 3.3 V only: ADC, FDCAN2 TX"
+    row gnd1 pin=6 name="GND" kind=gnd
+}

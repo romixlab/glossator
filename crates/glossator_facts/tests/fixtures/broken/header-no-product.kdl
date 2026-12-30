@@ -1,0 +1,2 @@
+// expect 2:1 missing: `product`
+facts version=1 rev="A"

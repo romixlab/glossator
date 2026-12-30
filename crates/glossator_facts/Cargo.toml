@@ -1,0 +1,19 @@
+[package]
+name = "glossator_facts"
+description = "Fact files: a product's facts in KDL, read strictly into a model that knows its place in the file"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+kdl.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

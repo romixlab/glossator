@@ -1,0 +1,7 @@
+// expect 5:9 unknown: `notes`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V" status=target {
+        notes "x"
+    }
+}

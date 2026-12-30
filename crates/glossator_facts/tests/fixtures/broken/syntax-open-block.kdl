@@ -1,0 +1,4 @@
+// expect 3:27 syntax: No closing
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V" status=target

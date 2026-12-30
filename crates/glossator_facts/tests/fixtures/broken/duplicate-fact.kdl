@@ -1,0 +1,6 @@
+// expect 5:10 duplicate: duplicate-fact.kdl:4:10
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V" status=target
+    fact vin label="Input" max="22 V" status=target
+}

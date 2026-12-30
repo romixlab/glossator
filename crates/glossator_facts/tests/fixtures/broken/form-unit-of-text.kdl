@@ -1,0 +1,5 @@
+// expect 4:37 form: only for a number
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" text=tbd unit="V"
+}

@@ -1,0 +1,6 @@
+// expect 4:21 unknown: `number`
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column pin type=number
+    row a pin=1
+}

@@ -1,0 +1,5 @@
+// expect 4:20 syntax: not closed
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input text=yes
+}

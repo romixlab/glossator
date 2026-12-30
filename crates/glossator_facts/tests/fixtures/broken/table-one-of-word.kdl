@@ -1,0 +1,6 @@
+// expect 5:16 unknown: io, gnd
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column kind one-of="io gnd"
+    row a kind=pwr
+}

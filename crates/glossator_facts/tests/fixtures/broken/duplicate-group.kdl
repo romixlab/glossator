@@ -1,0 +1,6 @@
+// expect 6:7 duplicate: `abs`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V" status=target
+}
+table abs label="J1" { column pin; }
