@@ -34,6 +34,16 @@ struct RepoFile {
     context_lines: Option<usize>,
     /// Paths left out of coverage: `dir/` for a folder, `*.ext` for an extension, else an exact path.
     ignore: Option<Vec<String>>,
+    /// Fact files, `[facts]`.
+    facts: Option<FactsTable>,
+}
+
+/// `[facts]` of the repository's settings.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FactsTable {
+    /// The fact files, as patterns relative to the repository root: `spec/*.kdl`.
+    files: Vec<String>,
 }
 
 /// Settings in effect for one repository.
@@ -49,6 +59,8 @@ pub struct Config {
     pub context_lines: usize,
     /// Paths left out of coverage.
     pub ignore: Vec<String>,
+    /// The fact files, as patterns relative to the repository root; empty when none are configured.
+    pub fact_files: Vec<String>,
     /// Command that serves this repository's book locally, from the user's settings.
     pub preview: Option<Vec<String>>,
 }
@@ -121,6 +133,7 @@ impl Config {
             ),
             context_lines: local.context_lines.unwrap_or(CONTEXT_LINES_DEFAULT),
             ignore: local.ignore.unwrap_or_default(),
+            fact_files: local.facts.map(|facts| facts.files).unwrap_or_default(),
             preview,
         })
     }

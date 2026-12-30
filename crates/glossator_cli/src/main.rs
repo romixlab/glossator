@@ -1,5 +1,6 @@
 //! The `glossator` command: proofread stamps, review comments and coverage of a git repository's text files.
 
+mod facts;
 mod report;
 
 use std::io::{Read as _, Write as _};
@@ -8,12 +9,15 @@ use std::process::ExitCode;
 
 use anstyle::{AnsiColor, Style};
 use clap::{CommandFactory as _, Parser, Subcommand, ValueEnum};
+use clap_complete::ArgValueCompleter;
 use glossator::Error;
 use glossator::comment;
 use glossator::config::Config;
 use glossator::marks::FileMarks;
 use glossator::repo::{Repo, split_lines};
 use glossator::stamp;
+
+use crate::facts::FactsCmd;
 
 /// Largest buffer `marks --stdin` reads.
 // spirit-level: allow(exact-units-quantity) a read limit handed to `Read::take`, which takes a plain u64
@@ -27,6 +31,8 @@ Examples:
   glossator comment done 3fa2                 mark a comment done (unique id start)
   glossator status                            coverage of stamped files and the repository
   glossator verify                            check every stamp's signature
+  glossator facts check                       check the fact files
+  glossator stamp abs.vbus                    stamp a fact's lines as proofread
 
 Completion: source <(COMPLETE=bash glossator)";
 
@@ -57,15 +63,18 @@ enum Cmd {
     /// The stamp goes to `.glossator/stamps/` in the repository: commit it. It keeps hashes of the lines, not the
     /// text, and stays valid while those lines are unchanged, wherever they move. The first stamp with a new key
     /// adds the key to `.glossator/allowed_signers`.
+    ///
+    /// The id of a fact, group, table or row in place of a file and lines stamps the lines it stands on, so the
+    /// stamp goes stale when the fact changes.
     #[command(
-        after_long_help = "Examples:\n  glossator stamp docs/spec.md 12-40\n  glossator stamp src/lib.rs 7"
+        after_long_help = "Examples:\n  glossator stamp docs/spec.md 12-40\n  glossator stamp src/lib.rs 7\n  glossator stamp abs.vbus"
     )]
     Stamp {
-        /// The file.
-        #[arg(value_hint = clap::ValueHint::FilePath)]
+        /// The file; or, without lines, the id of a fact.
+        #[arg(value_name = "FILE|ID", add = ArgValueCompleter::new(facts::stamp_targets))]
         file: PathBuf,
-        /// Lines: `12-40` or `12`.
-        lines: Lines,
+        /// Lines: `12-40` or `12`; left out for a fact.
+        lines: Option<Lines>,
     },
     /// Review comments for whoever fixes the text, kept on this PC only.
     #[command(subcommand)]
@@ -90,6 +99,12 @@ enum Cmd {
     /// The book's reading order (zensical.toml's nav): the page before or after one, the next one left to read.
     #[command(subcommand)]
     Book(BookCmd),
+    /// Fact files: a product's facts as data, checked, listed, exported and edited.
+    ///
+    /// The files are named in `.glossator/config.toml`, relative to the repository root:
+    /// `[facts]` with `files = ["spec/*.kdl"]`.
+    #[command(subcommand)]
+    Facts(FactsCmd),
     /// Check every stamp's signature against `.glossator/allowed_signers`; fails when one does not count.
     #[command(after_long_help = "Examples:\n  glossator verify\n  glossator verify --json")]
     Verify {
@@ -243,10 +258,12 @@ impl std::str::FromStr for Lines {
     }
 }
 
-/// What stops a command: glossator's own error, or output that cannot be written.
+/// What stops a command: glossator's own error, a request about facts that cannot be met, or output that cannot be
+/// written.
 #[derive(Debug)]
 enum Fail {
     Glossator(Error),
+    Facts(facts::Refusal),
     Output(std::io::Error),
 }
 
@@ -254,6 +271,7 @@ impl std::fmt::Display for Fail {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Glossator(e) => e.fmt(f),
+            Self::Facts(e) => e.fmt(f),
             Self::Output(e) => write!(f, "output: {e}"),
         }
     }
@@ -262,6 +280,12 @@ impl std::fmt::Display for Fail {
 impl From<Error> for Fail {
     fn from(e: Error) -> Self {
         Self::Glossator(e)
+    }
+}
+
+impl From<facts::Refusal> for Fail {
+    fn from(e: facts::Refusal) -> Self {
+        Self::Facts(e)
     }
 }
 
@@ -322,7 +346,11 @@ fn open_cwd() -> Result<(Repo, Config), Fail> {
 
 fn run(cmd: Cmd, out: &mut impl std::io::Write) -> Result<ExitCode, Fail> {
     match cmd {
-        Cmd::Stamp { file, lines } => stamp_lines(out, &file, lines)?,
+        Cmd::Stamp {
+            file,
+            lines: Some(lines),
+        } => stamp_lines(out, &file, lines)?,
+        Cmd::Stamp { file, lines: None } => return facts::stamp(out, &file),
         Cmd::Comment(CommentCmd::Add { file, lines, text }) => {
             add_comment(out, &file, lines, &text.join(" "))?;
         }
@@ -340,6 +368,7 @@ fn run(cmd: Cmd, out: &mut impl std::io::Write) -> Result<ExitCode, Fail> {
             )?;
         }
         Cmd::Book(cmd) => return report::book(out, cmd),
+        Cmd::Facts(cmd) => return facts::run(out, cmd),
         Cmd::Verify { json } => return report::verify(out, report::Format::json_if(json)),
     }
     Ok(ExitCode::SUCCESS)
