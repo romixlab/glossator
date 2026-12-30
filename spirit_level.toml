@@ -22,10 +22,6 @@ reason = "dependency bans and duplicates against deny.toml, as big's deps-strict
 level = "deny"
 reason = "crate sources against deny.toml, as big's deps-strict"
 
-[lints.ci-workflow]
-level = "allow"
-reason = "checks run locally with just test and just lint; no GitHub Actions for now (Roman, 26 Nov 2026)"
-
 # Override a lint: a level and/or parameters, always with a reason, optionally an expiry.
 # [lints.crate-lines]
 # level = "deny"
