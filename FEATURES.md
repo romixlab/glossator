@@ -51,7 +51,7 @@ A product's facts (ratings, pinouts, limits), written once in KDL 2 and read by 
 - **FACT-10 fact-references** 📋 A reference to a fact or field that does not exist, and a circle of references, are errors at the reference.
 - **FACT-11 facts-check** 📋 `glossator facts check`: every error of all fact files, and the list of `tbd` and `unsettled` facts; `--no-tbd` makes those errors. The files are named in `.glossator/config.toml`: `[facts] files = ["spec/*.kdl"]`.
 - **FACT-12 facts-ls-show** 📋 `glossator facts ls [--tbd]`: ids with label, value and status. `glossator facts show ID`: one fact whole, with its sources and the facts that refer to it.
-- **FACT-13 facts-export** 📋 `glossator facts export [--out FILE] [--check]`: one JSON document in file order, the same bytes for the same input, with its version and the hash of its inputs. A number has its decimal text, unit and exact SI value; notes are spans with references resolved. `--check` fails when FILE is out of date.
+- **FACT-13 facts-export** 📋 `glossator facts export [--out FILE]`: one JSON document in file order, the same bytes for the same input, with its version and the hash of its inputs. A number has its decimal text, unit and exact SI value; notes are spans with references resolved. An unchanged FILE is not rewritten.
 - **FACT-14 facts-set** 📋 `glossator facts set ID FIELD VALUE` changes one field in place. Comments and layout stay; a change that fails the check is refused.
 - **FACT-15 facts-fmt** 📋 `glossator facts fmt [--check]`: canonical layout; comments stay.
 - **FACT-16 fact-stamps** 📋 `glossator stamp` takes a fact id in place of line numbers; the stamp goes stale when the fact changes.
