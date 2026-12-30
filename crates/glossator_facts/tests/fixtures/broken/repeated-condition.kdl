@@ -1,0 +1,8 @@
+// expect 6:12 repeated: `T`
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="22 V" status=target {
+        at "T = 25 °C"
+        at "T = 85 °C"
+    }
+}

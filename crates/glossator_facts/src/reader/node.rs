@@ -5,6 +5,7 @@ use kdl::{KdlEntry, KdlNode, KdlValue};
 use super::FileReader;
 use crate::ProblemKind::{Id, Missing, Repeated, Type, Unknown};
 use crate::model::Stated;
+use crate::value::{self, Quantity, Unit};
 use crate::{Span, Text};
 
 /// The word for something that is owed.
@@ -214,7 +215,7 @@ impl FileReader<'_> {
     }
 
     /// The quantity of a property, or `tbd`.
-    pub(super) fn quantity(&mut self, prop: Prop<'_>) -> Option<Stated<Text>> {
+    pub(super) fn quantity(&mut self, prop: Prop<'_>) -> Option<Stated<Quantity>> {
         if matches!(
             prop.entry.value(),
             KdlValue::Integer(_) | KdlValue::Float(_)
@@ -227,7 +228,27 @@ impl FileReader<'_> {
             self.report(Type, span, message);
             return None;
         }
-        self.stated(prop)
+        match self.stated(prop)? {
+            Stated::Given(text) => match value::quantity(text) {
+                Ok(quantity) => Some(Stated::Given(quantity)),
+                Err(fault) => {
+                    self.fault(fault);
+                    None
+                }
+            },
+            Stated::Owed(span) => Some(Stated::Owed(span)),
+        }
+    }
+
+    /// The `unit` property.
+    pub(super) fn unit_prop(&mut self, node: &Node<'_>) -> Option<Unit> {
+        let text = self.text_prop(node, "unit")?;
+        value::unit(text).map_err(|fault| self.fault(fault)).ok()
+    }
+
+    /// Reports what is wrong with a quantity, a unit or a condition.
+    pub(super) fn fault(&mut self, fault: value::Fault) {
+        self.report(fault.kind, fault.span, fault.message);
     }
 
     /// A string that says something; `what` names it in the message.

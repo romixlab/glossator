@@ -29,6 +29,12 @@ pub enum ProblemKind {
     Duplicate,
     /// Properties that do not go together, such as `max` beside `text`.
     Form,
+    /// A quantity, unit or condition that does not parse, or is not one quantity where one is needed.
+    Value,
+    /// Quantities of one fact or column that cannot be compared, such as volts and amperes.
+    Dimension,
+    /// Limits in the wrong order: min above typ, or typ above max.
+    Order,
 }
 
 impl ProblemKind {
@@ -46,6 +52,9 @@ impl ProblemKind {
             Self::Id => "id",
             Self::Duplicate => "duplicate",
             Self::Form => "form",
+            Self::Value => "value",
+            Self::Dimension => "dimension",
+            Self::Order => "order",
         }
     }
 }

@@ -8,6 +8,7 @@ use super::node::{Node, OWED};
 use crate::ProblemKind::{self, Missing};
 use crate::Text;
 use crate::model::{Fact, Form, Group, Item, Stated};
+use crate::value::{self, Quantity, Unit, Value};
 
 const FACT_PROPS: [&str; 9] = [
     "label",
@@ -82,6 +83,9 @@ impl FileReader<'_> {
             .any(|k| read.prop(k).is_some());
         self.proven(&read, &own, outer, has_number);
 
+        let value = form.as_ref().and_then(|form| self.value(&read, form));
+        self.conditions_apart(&own.details, value.iter());
+
         let id = name.as_ref().and_then(|name| outer.id_of(name));
         let fact = match (id, &name, label, form) {
             (Some(id), Some(name), Some(label), Some(form)) => Some(Fact {
@@ -90,6 +94,7 @@ impl FileReader<'_> {
                 name: name.clone(),
                 label,
                 form,
+                value,
                 unit,
                 unsettled,
                 own: own.details,
@@ -136,15 +141,33 @@ impl FileReader<'_> {
         })
     }
 
+    /// What a fact states as one value; limits that do not fit together are reported.
+    fn value(&mut self, node: &Node<'_>, form: &Form) -> Option<Value> {
+        match form {
+            Form::Text(_) => None,
+            Form::Value(number) => number.given().map(|q| (*q.value).clone()),
+            Form::Limits { min, typ, max } => {
+                let limits = [min, typ, max].map(|l| l.as_ref().and_then(Stated::given));
+                match value::joined(limits, node.name_span) {
+                    Ok(value) => value,
+                    Err(fault) => {
+                        self.fault(fault);
+                        None
+                    }
+                }
+            }
+        }
+    }
+
     /// One of min, typ and max, if it is there; `Err` when it is written wrongly, which is reported.
-    fn limit(&mut self, node: &Node<'_>, key: &str) -> Result<Option<Stated<Text>>, ()> {
+    fn limit(&mut self, node: &Node<'_>, key: &str) -> Result<Option<Stated<Quantity>>, ()> {
         node.prop(key)
             .map(|prop| self.quantity(prop).ok_or(()))
             .transpose()
     }
 
     /// `unit` stands exactly where a number is owed and no other bound says the unit.
-    fn unit(&mut self, node: &Node<'_>) -> Option<Text> {
+    fn unit(&mut self, node: &Node<'_>) -> Option<Unit> {
         let numbers = LIMITS.iter().chain(&["value"]).filter_map(|k| node.prop(k));
         let (owed, given): (Vec<_>, Vec<_>) = numbers.partition(|p| p.is(OWED));
         match (owed.first(), given.first(), node.prop("unit")) {
@@ -163,7 +186,7 @@ impl FileReader<'_> {
                 self.report(ProblemKind::Form, unit.span, message);
                 None
             }
-            _ => self.text_prop(node, "unit"),
+            _ => self.unit_prop(node),
         }
     }
 }

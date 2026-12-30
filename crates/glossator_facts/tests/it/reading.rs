@@ -7,7 +7,7 @@ use glossator_facts::model::{
 };
 use glossator_facts::{
     FACTS_MAX, FILE_BYTES_MAX, FactSet, NESTING_MAX, ProblemKind, Source, read_files, read_sources,
-    read_text,
+    read_text, value,
 };
 
 use crate::support::{HEADER, clean, facts, fixture, listed, read};
@@ -43,9 +43,13 @@ fn the_example_file_reads_whole() {
     let Form::Limits { min, typ, max } = &vbus.form else {
         panic!("{:?}", vbus.form)
     };
-    assert_eq!(min.as_ref().unwrap().given().unwrap().value, "-0.3 V");
+    assert_eq!(min.as_ref().unwrap().given().unwrap().text.value, "-0.3 V");
     assert!(typ.is_none());
-    assert_eq!(max.as_ref().unwrap().given().unwrap().value, "22 V");
+    assert_eq!(max.as_ref().unwrap().given().unwrap().text.value, "22 V");
+    let whole = vbus.value.as_ref().unwrap();
+    let in_volts = |n: Option<&value::Num>| n.unwrap().to_string();
+    assert_eq!(in_volts(whole.ranges().hull().min()), "-0.3");
+    assert_eq!(in_volts(whole.ranges().hull().max()), "22");
     assert_eq!(vbus.own.status.unwrap().status, Status::Target);
     assert_eq!(
         vbus.own.notes[0].text.value,
@@ -70,12 +74,12 @@ fn the_example_file_reads_whole() {
 fn the_example_has_each_form_of_a_fact() {
     let set = clean(read_files(&[fixture("portwright.kdl")]));
     assert!(
-        matches!(&fact(&set, "abs.esd-sbu").form, Form::Value(v) if v.given().unwrap().value == "±6 kV")
+        matches!(&fact(&set, "abs.esd-sbu").form, Form::Value(v) if v.given().unwrap().value.to_string() == "±6 kV")
     );
     assert!(fact(&set, "abs.storage").unsettled);
     let owed = fact(&set, "abs.j702");
     assert!(owed.is_owed());
-    assert_eq!(owed.unit.as_ref().unwrap().value, "V");
+    assert_eq!(owed.unit.as_ref().unwrap().text.value, "V");
     assert!(matches!(&fact(&set, "swd.protocol").form, Form::Text(_)));
 }
 
@@ -157,6 +161,33 @@ fn status_comes_from_the_group_unless_the_fact_has_its_own() {
 }
 
 #[test]
+fn a_condition_of_the_group_holds_until_the_item_has_one_of_that_name() {
+    let set = facts(
+        "group g label=\"G\" status=target {\n  at \"T_amb = 25 °C\"\n  at \"V_IN = 12 V\"\n  fact a label=\"A\" max=\"1 V\"\n  fact b label=\"B\" max=\"1 V\" { at \"T_amb = 85 °C\"; }\n  fact c label=\"C\" max=\"1 V at T_amb = 55 °C\"\n}\n",
+    );
+    let conditions = |id: &str| -> Vec<String> {
+        let held = set.get(id).unwrap().conditions();
+        held.iter().map(|c| c.text.value.clone()).collect()
+    };
+    assert_eq!(conditions("g.a"), ["T_amb = 25 °C", "V_IN = 12 V"]);
+    assert_eq!(conditions("g.b"), ["V_IN = 12 V", "T_amb = 85 °C"]);
+    assert_eq!(conditions("g.c"), ["V_IN = 12 V"]);
+    assert_eq!(
+        fact(&set, "g.c").value.as_ref().unwrap().conditions().len(),
+        1
+    );
+}
+
+#[test]
+fn an_inverse_inductance_is_not_taken_for_a_sample_rate() {
+    let set = facts(
+        "group g label=\"G\" status=target {\n  fact a label=\"A\" value=\"5 H⁻¹\"\n  fact b label=\"B\" value=\"2.5 MSa/s\"\n}\n",
+    );
+    assert!(fact(&set, "g.a").value.is_some());
+    assert!(fact(&set, "g.b").value.is_some());
+}
+
+#[test]
 fn a_row_has_details_of_its_own_and_every_cell_can_be_owed() {
     let set = facts(
         "table t label=\"T\" status=target {\n  column n type=integer label=\"No.\"\n  column w one-of=\"a b\"\n  column x\n  column v type=value unit=V\n  row r n=tbd w=tbd x=tbd v=tbd\n  row s n=-1 w=a x=y v=\"3.3 V\" status=measured {\n    source report=\"R1\" at=\"3.2\"\n    note \"warm\"\n  }\n}\n",
@@ -178,7 +209,7 @@ fn a_row_has_details_of_its_own_and_every_cell_can_be_owed() {
         panic!("no table")
     };
     assert_eq!(table.columns[0].heading(), "No.");
-    assert_eq!(table.columns[3].unit.as_ref().unwrap().value, "V");
+    assert_eq!(table.columns[3].unit.as_ref().unwrap().text.value, "V");
 }
 
 #[test]

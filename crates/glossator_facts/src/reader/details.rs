@@ -4,8 +4,9 @@ use kdl::KdlNode;
 
 use super::FileReader;
 use super::node::Node;
-use crate::ProblemKind::{Form, Missing, Unknown};
+use crate::ProblemKind::{Form, Missing, Repeated, Unknown};
 use crate::model::{Condition, Details, Note, Origin, SourceRef, Status, StatusMark};
+use crate::value::{self, Value};
 use crate::{Span, Text};
 
 const SOURCE_PROPS: [&str; 6] = ["part", "doc", "sim", "report", "calc", "at"];
@@ -58,10 +59,9 @@ impl FileReader<'_> {
                     found.details.notes.extend(written);
                 }
                 "at" => {
-                    let condition = self
-                        .text_child(child)
-                        .map(|(span, text)| Condition { span, text });
-                    found.details.conditions.extend(condition);
+                    if let Some((span, text)) = self.text_child(child) {
+                        self.condition(span, text, &mut found.details.conditions);
+                    }
                 }
                 "source" => {
                     found.source_written = true;
@@ -105,6 +105,45 @@ impl FileReader<'_> {
             let message =
                 "this is measured, by the status around it, and needs a `source` of its own";
             self.report(Missing, node.name_span, message);
+        }
+    }
+
+    /// Adds an `at` child to the ones before it, unless it is wrong or its name is taken.
+    fn condition(&mut self, span: Span, text: Text, conditions: &mut Vec<Condition>) {
+        let condition = match value::condition(&text) {
+            Ok(condition) => condition,
+            Err(fault) => return self.fault(fault),
+        };
+        if conditions
+            .iter()
+            .any(|c| value::same_name(&c.condition, &condition))
+        {
+            let message = format!("there is a condition on `{}` already", condition.name());
+            self.report(Repeated, text.span, message);
+            return;
+        }
+        conditions.push(Condition {
+            span,
+            text,
+            condition,
+        });
+    }
+
+    /// Reports each `at` child whose name also stands in one of the element's own quantities.
+    pub(super) fn conditions_apart<'v>(
+        &mut self,
+        own: &Details,
+        values: impl Iterator<Item = &'v Value>,
+    ) {
+        let inside: Vec<_> = values.flat_map(Value::conditions).collect();
+        for at in &own.conditions {
+            if inside.iter().any(|c| value::same_name(c, &at.condition)) {
+                let message = format!(
+                    "a quantity here has a condition on `{}` already",
+                    at.condition.name()
+                );
+                self.report(Repeated, at.text.span, message);
+            }
         }
     }
 

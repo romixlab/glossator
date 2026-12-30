@@ -1,0 +1,7 @@
+// expect 6:13 dimension: the column is in `V`
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" status=target {
+    column v type=value unit="V"
+    row a v=tbd
+    row b v="1 A"
+}

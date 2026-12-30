@@ -8,6 +8,7 @@ use super::node::{Node, OWED, Prop};
 use crate::ProblemKind::{Form, Missing, Repeated, Unknown};
 use crate::Text;
 use crate::model::{Cell, Column, ColumnKind, Item, Row, Stated, Table};
+use crate::value;
 
 const COLUMN_TYPES: &str = "text, integer, value";
 
@@ -56,7 +57,7 @@ impl FileReader<'_> {
             }
             rows.extend(row);
         }
-        self.owed_units(&columns, &rows);
+        self.column_units(&columns, &rows);
         if let (Some(id), Some(label)) = (id, label) {
             self.push(Item::Table(Table {
                 span: read.span,
@@ -69,10 +70,20 @@ impl FileReader<'_> {
         }
     }
 
-    /// A value column with a cell that is owed says in which unit it will be.
-    fn owed_units(&mut self, columns: &Columns, rows: &[Row]) {
+    /// A value column with a cell that is owed says in which unit it will be, and its other cells fit that unit.
+    fn column_units(&mut self, columns: &Columns, rows: &[Row]) {
         for (index, column) in columns.good.iter().enumerate() {
-            if column.kind != ColumnKind::Value || column.unit.is_some() {
+            if column.kind != ColumnKind::Value {
+                continue;
+            }
+            if let Some(unit) = &column.unit {
+                for row in rows {
+                    if let Some(Some(Stated::Given(Cell::Value(quantity)))) = row.cells.get(index)
+                        && let Err(fault) = value::fits(quantity, unit)
+                    {
+                        self.fault(fault);
+                    }
+                }
                 continue;
             }
             let owed = rows.iter().find_map(|r| match r.cells.get(index) {
@@ -95,7 +106,7 @@ impl FileReader<'_> {
         let kind = self.column_kind(&read);
         let optional = self.flag(&read, "optional");
         let label = self.text_prop(&read, "label");
-        let unit = self.text_prop(&read, "unit");
+        let unit = self.unit_prop(&read);
         if let Some(prop) = read.prop("unit")
             && kind.as_ref().is_some_and(|k| *k != ColumnKind::Value)
         {
@@ -225,6 +236,9 @@ impl FileReader<'_> {
             }),
             _ => None,
         };
+        if let Some(row) = &row {
+            self.conditions_apart(&row.own, row.values().map(|q| &*q.value));
+        }
         (name, row)
     }
 
@@ -233,12 +247,13 @@ impl FileReader<'_> {
             let (number, span) = self.integer(prop)?;
             return Some(Stated::Given(Cell::Integer(number, span)));
         }
-        let stated = if *kind == ColumnKind::Value {
-            self.quantity(prop)?
-        } else {
-            self.stated(prop)?
-        };
-        let text = match stated {
+        if *kind == ColumnKind::Value {
+            return Some(match self.quantity(prop)? {
+                Stated::Given(quantity) => Stated::Given(Cell::Value(quantity)),
+                Stated::Owed(span) => Stated::Owed(span),
+            });
+        }
+        let text = match self.stated(prop)? {
             Stated::Given(text) => text,
             Stated::Owed(span) => return Some(Stated::Owed(span)),
         };
@@ -254,8 +269,7 @@ impl FileReader<'_> {
                 return None;
             }
             ColumnKind::OneOf(_) => Cell::Word(text),
-            ColumnKind::Value => Cell::Value(text),
-            ColumnKind::Text | ColumnKind::Integer => Cell::Text(text),
+            ColumnKind::Text | ColumnKind::Integer | ColumnKind::Value => Cell::Text(text),
         }))
     }
 }

@@ -1,0 +1,5 @@
+// expect 4:32 value: one quantity each
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" {
+    fact vin label="Input" max="1..2 V" status=target
+}

@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use crate::place::line_column;
+use crate::value::{self, Quantity, Unit, Value};
 use crate::{Problem, ProblemKind, Span, Text};
 
 /// All fact files of a repository, in the order they were given.
@@ -65,6 +66,32 @@ impl<'a> Element<'a> {
         self.own()
             .status
             .or_else(|| self.outer().and_then(|outer| outer.status))
+    }
+
+    /// The `at` conditions that hold for it: those of its group or table, then its own. An inherited one is left out
+    /// where the element has one of the same name, as an `at` child or inside a quantity. The conditions inside its
+    /// quantities are not listed: they are part of the values.
+    #[must_use]
+    pub fn conditions(self) -> Vec<&'a Condition> {
+        let own = &self.own().conditions;
+        let mut inside: Vec<&value::Condition> = Vec::new();
+        match self {
+            Self::Group(_) | Self::Table(_) => {}
+            Self::Fact(_, fact) => inside.extend(fact.value.iter().flat_map(Value::conditions)),
+            Self::Row(_, row) => inside.extend(row.values().flat_map(|q| q.value.conditions())),
+        }
+        let replaced = |outer: &Condition| {
+            own.iter()
+                .map(|c| &c.condition)
+                .chain(inside.iter().copied())
+                .any(|c| value::same_name(c, &outer.condition))
+        };
+        let inherited = self.outer().map_or(&[][..], |outer| &outer.conditions);
+        inherited
+            .iter()
+            .filter(|c| !replaced(c))
+            .chain(own)
+            .collect()
     }
 }
 
@@ -216,10 +243,13 @@ pub struct Fact {
     pub id: String,
     /// What the fact is called.
     pub label: Text,
-    /// What it states.
+    /// What it states, as written.
     pub form: Form,
+    /// What it states, as one value: `min`, `typ` and `max` joined, without what is owed. `None` for a text and when
+    /// everything is owed.
+    pub value: Option<Value>,
     /// The unit of what is owed; there exactly when a number is owed and no other bound is written.
-    pub unit: Option<Text>,
+    pub unit: Option<Unit>,
     /// The number is written but not decided.
     pub unsettled: bool,
     /// What the fact says for itself; [`Element::outer`] is what its group adds.
@@ -243,7 +273,7 @@ impl Fact {
 /// What an element says for itself: on a group, a table, a fact or a row.
 ///
 /// The status and the conditions of a group or table also hold for what is in it, unless that says its own. This
-/// holds only what is written on the element; [`Element::status`] is the status that holds for it.
+/// holds only what is written on the element; [`Element::status`] and [`Element::conditions`] put both together.
 #[derive(Clone, Debug, Default)]
 pub struct Details {
     /// How far the numbers are proven.
@@ -295,14 +325,14 @@ pub enum Form {
     /// Any of `min`, `typ` and `max`. One that is `None` is an empty table cell, not a value that is owed.
     Limits {
         /// The lowest value.
-        min: Option<Stated<Text>>,
+        min: Option<Stated<Quantity>>,
         /// The usual value.
-        typ: Option<Stated<Text>>,
+        typ: Option<Stated<Quantity>>,
         /// The highest value.
-        max: Option<Stated<Text>>,
+        max: Option<Stated<Quantity>>,
     },
     /// One `value`: a quantity, a tolerance or a symmetric limit.
-    Value(Stated<Text>),
+    Value(Stated<Quantity>),
     /// `text`, for a fact without a number.
     Text(Stated<Text>),
 }
@@ -356,6 +386,8 @@ pub struct Condition {
     pub span: Span,
     /// The condition as written.
     pub text: Text,
+    /// Its name with a value or a state.
+    pub condition: value::Condition,
 }
 
 /// `note "steady; see {abs.vbus.max}"`
@@ -427,7 +459,7 @@ pub struct Column {
     /// Whether a row may leave it out.
     pub optional: bool,
     /// The unit of the cells that are owed; only a value column has one.
-    pub unit: Option<Text>,
+    pub unit: Option<Unit>,
 }
 
 impl Column {
@@ -466,6 +498,16 @@ pub struct Row {
     pub cells: Vec<Option<Stated<Cell>>>,
 }
 
+impl Row {
+    /// The quantities in its value cells.
+    pub fn values(&self) -> impl Iterator<Item = &Quantity> {
+        self.cells.iter().filter_map(|cell| match cell {
+            Some(Stated::Given(Cell::Value(quantity))) => Some(quantity),
+            _ => None,
+        })
+    }
+}
+
 /// A cell of a row; which one it is follows from its [`ColumnKind`].
 #[derive(Clone, Debug)]
 pub enum Cell {
@@ -474,7 +516,7 @@ pub enum Cell {
     /// Of an integer column, with its place.
     Integer(i64, Span),
     /// Of a value column.
-    Value(Text),
+    Value(Quantity),
     /// Of a one-of column: one of its words.
     Word(Text),
 }

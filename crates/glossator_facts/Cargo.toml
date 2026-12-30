@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 kdl.workspace = true
+si_dynamic.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

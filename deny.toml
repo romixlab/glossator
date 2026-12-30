@@ -16,5 +16,8 @@ skip-tree = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# the generic CLI parts: vc_build (--version), vc_complete (shell completion)
-allow-git = ["https://github.com/vhrdtech/vhrd_cli"]
+# the generic CLI parts: vc_build (--version), vc_complete (shell completion); the values of fact files: si_dynamic
+allow-git = [
+  "https://github.com/vhrdtech/vhrd_cli",
+  "https://github.com/romixlab/napier",
+]
