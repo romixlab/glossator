@@ -231,7 +231,7 @@ A group or a table can set the status of everything in it. The document keeps th
 | `own` | string or `null` | The status written on the element |
 | `inherited` | string or `null` | The status from the group or table around it |
 
-At most one of them is set. If an element has its own status, `inherited` is `null`. If both are `null`, the element has no status, which only happens where it has no number.
+At most one of them is set. If an element has its own status, `inherited` is `null`. If both are `null`, the element has no status, which only happens where it states no quantity. The whole number in a cell of an `integer` column, such as a pin number, is not a quantity.
 
 ### Conditions
 
