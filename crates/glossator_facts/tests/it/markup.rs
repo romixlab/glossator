@@ -1,5 +1,7 @@
 //! Marks in texts, and what references find.
 
+use std::fmt::Write as _;
+
 use glossator_facts::FactSet;
 use glossator_facts::markup::{Piece, Reference, Target, Unresolved, pieces, resolve};
 use glossator_facts::model::{Element, Form, Item, Stated};
@@ -26,7 +28,7 @@ fn split(text: &str) -> Vec<Piece> {
     let Some(Element::Fact(_, fact)) = set.get("g.a") else {
         panic!("no fact")
     };
-    pieces(text_of(&fact.form)).unwrap()
+    pieces(text_of(&fact.form)).unwrap_or_else(|wrong| panic!("{text}: {wrong:?}"))
 }
 
 fn plain(text: &str) -> Piece {
@@ -91,6 +93,7 @@ fn a_subscript_is_one_letter_with_one_underscore() {
         ("t_1", "t", "1"),
         ("θ_JA", "θ", "JA"),
         ("ΔV_OUT", "ΔV", "OUT"),
+        ("Δ_max", "Δ", "max"),
     ] {
         assert_eq!(split(word), [subscript(base, sub)], "{word}");
         assert_eq!(
@@ -137,11 +140,13 @@ fn no_part_of_a_text_is_lost() {
         }
         from = until;
     }
-    let body: String = texts[1..]
+    let body = texts[1..]
         .iter()
         .enumerate()
-        .map(|(n, text)| format!("  fact f{n} label=\"F\" text=#\"{text}\"#\n"))
-        .collect();
+        .fold(String::new(), |mut body, (n, text)| {
+            writeln!(body, "  fact f{n} label=\"F\" text=#\"{text}\"#").unwrap();
+            body
+        });
     let set = facts(&format!("group g label=\"G\" {{\n{body}}}\n"));
     let Item::Group(group) = &set.files[0].items[0] else {
         panic!("no group")

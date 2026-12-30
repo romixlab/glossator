@@ -108,7 +108,7 @@ fn what_is_open_is_listed_by_place() {
 #[test]
 fn what_is_open_is_a_problem_where_that_is_refused() {
     let refused = check(read_files(&[fixture("portwright.kdl")]), OpenFacts::Refused);
-    assert!(refused.open.is_empty());
+    assert!(refused.open.is_empty(), "{:?}", refused.open);
     assert_eq!(
         places(&refused.problems),
         [
@@ -197,9 +197,35 @@ fn a_long_chain_of_references_is_followed() {
             "group g label=\"G\" {{\n{facts}  fact f{FACTS_MAX} label=\"F\" text=\"{last}\"\n}}\n"
         ))
     };
-    assert!(chain("the end").problems.is_empty());
+    let open_end = chain("the end").problems;
+    assert!(open_end.is_empty(), "{open_end:?}");
     let circle = chain("{g.f1.text}").problems;
     assert_eq!(circle.len(), 1);
     assert_eq!((circle[0].kind, circle[0].line), (ProblemKind::Circle, 3));
     assert_eq!(circle[0].message.matches(" -> ").count(), FACTS_MAX);
+}
+
+/// Each fact refers to the next one and back to the first, so there are as many circles as facts, each longer than
+/// the last. What is not listed is said.
+#[test]
+fn circles_over_the_limit_are_not_listed_one_by_one() {
+    let facts = (1..2000).fold(String::new(), |mut facts, n| {
+        writeln!(
+            facts,
+            "  fact f{n} label=\"F\" text=\"{{g.f1.text}} {{g.f{}.text}}\"",
+            n + 1
+        )
+        .unwrap();
+        facts
+    });
+    let problems = checked(&format!(
+        "group g label=\"G\" {{\n{facts}  fact f2000 label=\"F\" text=end\n}}\n"
+    ))
+    .problems;
+    let of_kind = |kind| problems.iter().filter(move |p| p.kind == kind);
+    assert_eq!(of_kind(ProblemKind::Limit).count(), 1);
+    let steps: usize = of_kind(ProblemKind::Circle)
+        .map(|p| p.message.matches(" -> ").count())
+        .sum();
+    assert!((100_000..102_000).contains(&steps), "{steps}");
 }
