@@ -6,6 +6,9 @@ use crate::markup::{self, Piece, Reference, Target, Unresolved};
 use crate::model::{Cell, Details, Fact, Form, Item, Row, Stated};
 use crate::{FactSet, Problem, ProblemKind, Reading, Span, Text};
 
+/// The most steps of circles that are listed. Many long circles through the same texts would fill the memory.
+const CIRCLE_STEPS_MAX: usize = 100_000;
+
 /// What happens to facts that are `tbd` or unsettled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenFacts {
@@ -125,30 +128,34 @@ fn check_references(set: &FactSet, all_ids_known: bool, problems: &mut Vec<Probl
         }
         links.push(own);
     }
-    for circle in circles(&links) {
-        problems.extend(circle_problem(set, &texts, &circle));
+    let circles = circles(&links);
+    for circle in &circles.listed {
+        problems.extend(circle_problem(set, &texts, circle));
+    }
+    if let Some(span) = circles.more {
+        let message =
+            "more circles of references than can be listed; the rest shows once these are mended";
+        problems.push(set.problem(ProblemKind::Limit, span, message));
     }
 }
 
-/// The references in a text; marks that are wrong are reported.
+/// The references in a text; marks that are wrong are reported, and do not hide the references beside them.
 fn references(set: &FactSet, text: &Text, problems: &mut Vec<Problem>) -> Vec<Reference> {
-    match markup::pieces(text) {
-        Ok(pieces) => pieces
+    let split = markup::split(text);
+    problems.extend(
+        split
+            .wrong
             .into_iter()
-            .filter_map(|piece| match piece {
-                Piece::Reference(reference) => Some(reference),
-                Piece::Text(_) | Piece::Code(_) | Piece::Subscript { .. } => None,
-            })
-            .collect(),
-        Err(wrong) => {
-            problems.extend(
-                wrong
-                    .into_iter()
-                    .map(|(span, message)| set.problem(ProblemKind::Syntax, span, message)),
-            );
-            Vec::new()
-        }
-    }
+            .map(|(span, message)| set.problem(ProblemKind::Syntax, span, message)),
+    );
+    split
+        .pieces
+        .into_iter()
+        .filter_map(|piece| match piece {
+            Piece::Reference(reference) => Some(reference),
+            Piece::Text(_) | Piece::Code(_) | Piece::Subscript { .. } => None,
+        })
+        .collect()
 }
 
 fn unresolved(set: &FactSet, reference: &Reference, why: Unresolved) -> String {
@@ -219,14 +226,25 @@ enum Visit {
     Done,
 }
 
+/// The circles among the texts.
+struct Circles {
+    listed: Vec<Vec<(usize, Span)>>,
+    /// The reference that closes the first circle over [`CIRCLE_STEPS_MAX`].
+    more: Option<Span>,
+}
+
 /// The circles among the texts: each is the texts on it with the reference that leads to the next one, the first
 /// text of the files first.
 ///
 /// Every circle shares a text with a reported one, and none is reported twice; of circles that share a reference
 /// one may stand for the others. The path is a list and not a recursion, so a long chain of references costs no stack.
-fn circles(links: &[Vec<Link>]) -> Vec<Vec<(usize, Span)>> {
+fn circles(links: &[Vec<Link>]) -> Circles {
     let mut visits = vec![Visit::New; links.len()];
-    let mut found = Vec::new();
+    let mut found = Circles {
+        listed: Vec::new(),
+        more: None,
+    };
+    let mut steps = 0;
     for start in 0..links.len() {
         if visits[start] != Visit::New {
             continue;
@@ -246,7 +264,12 @@ fn circles(links: &[Vec<Link>]) -> Vec<Vec<(usize, Span)>> {
                     visits[link.target] = Visit::OnPath;
                     path.push((link.target, 0));
                 }
-                Visit::OnPath => found.push(circle(&path, links, link.target)),
+                Visit::OnPath if steps < CIRCLE_STEPS_MAX => {
+                    let circle = circle(&path, links, link.target);
+                    steps += circle.len();
+                    found.listed.push(circle);
+                }
+                Visit::OnPath => found.more = found.more.or(Some(link.span)),
                 Visit::Done => {}
             }
         }

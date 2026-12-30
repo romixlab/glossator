@@ -1,0 +1,8 @@
+// expect 6:15 reference: no `abs.none`
+// expect 6:30 syntax: backtick is not closed
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    fact vin label="Input" max="22 V" {
+        note "{abs.none.max} `{abs.gone.max}"
+    }
+}

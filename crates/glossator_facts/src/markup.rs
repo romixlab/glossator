@@ -86,11 +86,30 @@ impl std::error::Error for Unresolved {}
 ///
 /// Every mark that is not closed or not complete, each with its place.
 pub fn pieces(text: &Text) -> Result<Vec<Piece>, Vec<(Span, String)>> {
+    let Split { pieces, wrong } = split(text);
+    if wrong.is_empty() {
+        Ok(pieces)
+    } else {
+        Err(wrong)
+    }
+}
+
+/// A text taken apart, its wrong marks aside.
+pub(crate) struct Split {
+    /// What could be read. After a backtick that is not closed this is text alone: it may have been meant as code.
+    pub(crate) pieces: Vec<Piece>,
+    /// Each wrong mark with its place.
+    pub(crate) wrong: Vec<(Span, String)>,
+}
+
+/// Splits a text at its marks, past the wrong ones.
+pub(crate) fn split(text: &Text) -> Split {
     let value = text.value.as_str();
     let mut pieces = Vec::new();
     let mut wrong = Vec::new();
     let mut at = 0;
-    while let Some(found) = value[at..].find(MARKS) {
+    let mut open_code = false;
+    while let Some(found) = value[at..].find(MARKS).filter(|_| !open_code) {
         let start = at + found;
         plain(&value[at..start], &mut pieces);
         let rest = &value[start..];
@@ -108,17 +127,15 @@ pub fn pieces(text: &Text) -> Result<Vec<Piece>, Vec<(Span, String)>> {
             }
             Err((len, message)) => {
                 wrong.push((text.part(start..start + len), message));
+                // only an open backtick is one byte long and starts a code
+                open_code = len == 1 && rest.starts_with('`');
                 len
             }
         };
         at = start + len;
     }
     plain(&value[at..], &mut pieces);
-    if wrong.is_empty() {
-        Ok(pieces)
-    } else {
-        Err(wrong)
-    }
+    Split { pieces, wrong }
 }
 
 /// Finds what a reference inserts. A text that is found may have references of its own.
@@ -257,7 +274,8 @@ fn plain(text: &str, pieces: &mut Vec<Piece>) {
 /// The two parts of a word like `V_IH`.
 pub(crate) fn subscript(word: &str) -> Option<(&str, &str)> {
     let (base, sub) = word.split_once('_')?;
-    let mut symbol = base.strip_prefix('Δ').unwrap_or(base).chars();
+    let after_delta = base.strip_prefix('Δ').filter(|rest| !rest.is_empty());
+    let mut symbol = after_delta.unwrap_or(base).chars();
     let one_letter = symbol.next().is_some_and(char::is_alphabetic) && symbol.next().is_none();
     (one_letter && !sub.is_empty() && !sub.contains('_')).then_some((base, sub))
 }
