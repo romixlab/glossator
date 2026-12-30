@@ -4,6 +4,8 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - `glossator facts check [--no-tbd]` checks the fact files named in `.glossator/config.toml` and lists open facts (FACT-11).

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/glossator", "crates/glossator_cli", "crates/glossator_facts"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Roman Isaikin <roman@vhrd.tech>"]
 license = "MIT OR Apache-2.0"
@@ -11,8 +11,8 @@ repository = "https://github.com/romixlab/glossator"
 rust-version = "1.95"
 
 [workspace.dependencies]
-glossator = { path = "crates/glossator", version = "0.1.0" }
-glossator_facts = { path = "crates/glossator_facts", version = "0.1.0" }
+glossator = { path = "crates/glossator", version = "0.2.0" }
+glossator_facts = { path = "crates/glossator_facts", version = "0.2.0" }
 
 anstream = { version = "1", default-features = false, features = ["auto"] }
 anstyle = { version = "1", default-features = false }
