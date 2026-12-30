@@ -12,6 +12,9 @@ use crate::{FactSet, Span, Text};
 /// The characters a mark starts with, and the brace that only ends one.
 const MARKS: [char; 3] = ['`', '{', '}'];
 
+/// How many texts may insert each other in a row. The check reports a longer chain, and an export stops there.
+pub(crate) const REFERENCE_DEPTH_MAX: usize = 32;
+
 /// A part of a text with marks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Piece {

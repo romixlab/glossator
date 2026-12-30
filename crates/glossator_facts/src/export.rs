@@ -11,7 +11,7 @@ use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 
 use crate::check::Checked;
-use crate::markup::{self, Piece, Target, Unresolved};
+use crate::markup::{self, Piece, REFERENCE_DEPTH_MAX, Target, Unresolved};
 use crate::model::{self, ColumnKind, Element, FactFile, FactSet, Form, Header, Origin};
 use crate::value::{self, Decimal, Num, Unit, UnitExpr, Value};
 use crate::{FileIndex, Problem, ProblemKind, Text};
@@ -19,8 +19,6 @@ use crate::{FileIndex, Problem, ProblemKind, Text};
 /// The version of the document's shape, its field `version`.
 pub const VERSION: u32 = 1;
 
-/// How many texts may insert each other in a row. A circle of references ends here too, if no check found it before.
-const REFERENCE_DEPTH_MAX: usize = 32;
 /// The most text all references together may insert, in bytes: a few short texts that insert each other several
 /// times would otherwise grow without end.
 // spirit-level: allow(C0033) compared with `str::len` alone, which is a plain usize of bytes

@@ -494,7 +494,13 @@ fn chain(count: usize) -> Checked {
 fn a_reference_leads_through_32_texts_and_no_more() {
     let document: Value = serde_json::from_str(&export(&chain(32)).unwrap().to_json()).unwrap();
     assert_eq!(document["items"][0]["notes"][0]["text"], "end");
-    let problem = problem(export(&chain(33)));
+    let checked = chain(33);
+    assert_eq!(
+        checked.problems.len(),
+        1,
+        "the check says it before the export"
+    );
+    let problem = problem(export(&checked));
     assert_eq!(problem.kind, ProblemKind::Limit);
     assert!(problem.message.contains("more than 32 texts"), "{problem}");
 }

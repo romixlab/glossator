@@ -235,7 +235,7 @@ At most one of them is set. If an element has its own status, `inherited` is `nu
 
 ### Conditions
 
-`conditions` has the same two fields, and each holds a list. The conditions that hold for an element are both lists together. A condition of the group that the element replaces with one of its own is not in `inherited`. The same is true if a number of the element has a condition with that name.
+`conditions` has the same two fields, and each holds a list. The conditions that hold for an element are both lists together. A condition of the group that the element replaces with one of its own is not in `inherited`. The same is true if every number of the element has a condition with that name. If only some numbers have one, the group's condition is still in `inherited`: it holds for the other numbers, and a number's own condition goes before it.
 
 A condition has these fields:
 

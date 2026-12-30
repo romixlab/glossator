@@ -198,7 +198,12 @@ fn a_long_chain_of_references_is_followed() {
         ))
     };
     let open_end = chain("the end").problems;
-    assert!(open_end.is_empty(), "{open_end:?}");
+    // it ends without a circle, but no export follows it that far
+    assert_eq!(
+        open_end.iter().map(|p| p.kind).collect::<Vec<_>>(),
+        [ProblemKind::Limit]
+    );
+    assert_eq!(open_end[0].line, FACTS_MAX - 31);
     let circle = chain("{g.f1.text}").problems;
     assert_eq!(circle.len(), 1);
     assert_eq!((circle[0].kind, circle[0].line), (ProblemKind::Circle, 3));

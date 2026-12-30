@@ -492,7 +492,8 @@ fn fields_and_statuses_complete_for_the_typed_id() {
     let status = offered(&env, &["facts", "set", "abs.vbus", "status", "m"]);
     assert_eq!(values(&status), ["measured"]);
     let flag = offered(&env, &["facts", "set", "abs.storage", "unsettled", ""]);
-    assert_eq!(values(&flag), ["true", "false"]);
+    // the options of the command follow
+    assert!(values(&flag).starts_with(&["true", "false"]), "{flag:?}");
     let kinds = offered(&env, &["facts", "set", "j1.p1", "kind", ""]);
     for word in ["power", "gnd", "tbd"] {
         assert!(values(&kinds).contains(&word), "{word}: {kinds:?}");

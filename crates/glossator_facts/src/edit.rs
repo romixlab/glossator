@@ -523,7 +523,7 @@ struct Literal {
 }
 
 /// `tbd` or `tbd V`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
 struct Owed<'v> {
     unit: Option<&'v str>,
 }

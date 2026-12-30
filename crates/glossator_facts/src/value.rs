@@ -55,16 +55,28 @@ pub(crate) fn unit(text: Text) -> Result<Unit, Fault> {
         span: text.span,
         message,
     };
-    let expr = Registry::electronics()
-        .parse_unit(&text.value)
-        .map_err(|e| wrong(format!("`{}` is not a unit: {e}", text.value)))?;
-    if expr.dim().is_none() {
-        return Err(wrong(format!("`{}` is not a known unit", text.value)));
-    }
+    let expr = match Registry::electronics().parse_unit(&text.value) {
+        Ok(expr) if expr.dim().is_some() => expr,
+        read => match (unit_after_one(&text.value), read) {
+            (Some(expr), _) => expr,
+            (None, Ok(_)) => return Err(wrong(format!("`{}` is not a known unit", text.value))),
+            (None, Err(e)) => {
+                return Err(wrong(format!("`{}` is not a unit: {e}", text.value)));
+            }
+        },
+    };
     if is_siemens_per_time(&expr) {
         return Err(wrong(sample_rate_hint()));
     }
     Ok(Unit { text, expr })
+}
+
+/// The unit as a quantity reads it, which also knows the ASCII spellings `ohm` and `degC`; `None` when the text is
+/// more than a unit.
+fn unit_after_one(text: &str) -> Option<UnitExpr> {
+    let one = Value::parse(&format!("1 {text}")).ok()?;
+    let unit = one.unit_text();
+    (!unit.is_empty() && one.to_string() == format!("1 {unit}")).then(|| one.unit().clone())
 }
 
 /// Reads a condition, `T_amb = 25 °C`.

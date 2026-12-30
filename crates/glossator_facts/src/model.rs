@@ -69,22 +69,22 @@ impl<'a> Element<'a> {
     }
 
     /// The `at` conditions that hold for it: those of its group or table, then its own. An inherited one is left out
-    /// where the element has one of the same name, as an `at` child or inside a quantity. The conditions inside its
-    /// quantities are not listed: they are part of the values.
+    /// where the element has an `at` child of the same name, or where each of its numbers has such a condition. Where
+    /// only some have, it still holds for the others: a number's own condition goes before one listed here. The
+    /// conditions inside its quantities are not listed: they are part of the values.
     #[must_use]
     pub fn conditions(self) -> Vec<&'a Condition> {
         let own = &self.own().conditions;
-        let mut inside: Vec<&value::Condition> = Vec::new();
-        match self {
-            Self::Group(_) | Self::Table(_) => {}
-            Self::Fact(_, fact) => inside.extend(fact.value.iter().flat_map(Value::conditions)),
-            Self::Row(_, row) => inside.extend(row.values().flat_map(|q| q.value.conditions())),
-        }
+        // the conditions of each number; an owed one has none yet
+        let numbers: Vec<&[value::Condition]> = match self {
+            Self::Group(_) | Self::Table(_) => Vec::new(),
+            Self::Fact(_, fact) => fact.numbers().map(inside).collect(),
+            Self::Row(_, row) => row.values().map(|q| q.value.conditions()).collect(),
+        };
         let replaced = |outer: &Condition| {
-            own.iter()
-                .map(|c| &c.condition)
-                .chain(inside.iter().copied())
-                .any(|c| value::same_name(c, &outer.condition))
+            let same = |c: &value::Condition| value::same_name(c, &outer.condition);
+            own.iter().any(|c| same(&c.condition))
+                || (!numbers.is_empty() && numbers.iter().all(|held| held.iter().any(same)))
         };
         let inherited = self.outer().map_or(&[][..], |outer| &outer.conditions);
         inherited
@@ -256,7 +256,26 @@ pub struct Fact {
     pub own: Details,
 }
 
+/// The conditions written in a number.
+fn inside(number: &Stated<Quantity>) -> &[value::Condition] {
+    match number {
+        Stated::Given(quantity) => quantity.value.conditions(),
+        Stated::Owed(_) => &[],
+    }
+}
+
 impl Fact {
+    /// Its numbers, given or owed: the bounds, or the one value.
+    fn numbers(&self) -> impl Iterator<Item = &Stated<Quantity>> {
+        match &self.form {
+            Form::Limits { min, typ, max } => [min.as_ref(), typ.as_ref(), max.as_ref()],
+            Form::Value(number) => [Some(number), None, None],
+            Form::Text(_) => [None, None, None],
+        }
+        .into_iter()
+        .flatten()
+    }
+
     /// Whether something of the fact is still `tbd`.
     #[must_use]
     pub fn is_owed(&self) -> bool {

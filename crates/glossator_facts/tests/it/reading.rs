@@ -163,7 +163,7 @@ fn status_comes_from_the_group_unless_the_fact_has_its_own() {
 #[test]
 fn a_condition_of_the_group_holds_until_the_item_has_one_of_that_name() {
     let set = facts(
-        "group g label=\"G\" status=target {\n  at \"T_amb = 25 °C\"\n  at \"V_IN = 12 V\"\n  fact a label=\"A\" max=\"1 V\"\n  fact b label=\"B\" max=\"1 V\" { at \"T_amb = 85 °C\"; }\n  fact c label=\"C\" max=\"1 V at T_amb = 55 °C\"\n}\n",
+        "group g label=\"G\" status=target {\n  at \"T_amb = 25 °C\"\n  at \"V_IN = 12 V\"\n  fact a label=\"A\" max=\"1 V\"\n  fact b label=\"B\" max=\"1 V\" { at \"T_amb = 85 °C\"; }\n  fact c label=\"C\" max=\"1 V at T_amb = 55 °C\"\n  fact d label=\"D\" min=\"1 V at T_amb = 55 °C\" max=\"2 V\"\n  fact e label=\"E\" min=\"1 V at T_amb = 55 °C\" max=tbd\n}\n",
     );
     let conditions = |id: &str| -> Vec<String> {
         let held = set.get(id).unwrap().conditions();
@@ -172,6 +172,9 @@ fn a_condition_of_the_group_holds_until_the_item_has_one_of_that_name() {
     assert_eq!(conditions("g.a"), ["T_amb = 25 °C", "V_IN = 12 V"]);
     assert_eq!(conditions("g.b"), ["V_IN = 12 V", "T_amb = 85 °C"]);
     assert_eq!(conditions("g.c"), ["V_IN = 12 V"]);
+    // the other number has no temperature of its own
+    assert_eq!(conditions("g.d"), ["T_amb = 25 °C", "V_IN = 12 V"]);
+    assert_eq!(conditions("g.e"), ["T_amb = 25 °C", "V_IN = 12 V"]);
     assert_eq!(
         fact(&set, "g.c").value.as_ref().unwrap().conditions().len(),
         1
@@ -342,5 +345,26 @@ fn a_damaged_file_never_panics() {
                 assert!(problem.line > 0, "{problem}");
             }
         }
+    }
+}
+
+#[test]
+fn an_owed_unit_takes_the_ascii_spellings_of_a_quantity() {
+    for (unit, canonical) in [("degC", "°C"), ("ohm", "Ω"), ("kohm", "kΩ"), ("V", "V")] {
+        let body = format!(
+            "group g label=\"G\" status=target {{ fact a label=\"A\" max=tbd unit=\"{unit}\"; }}\n"
+        );
+        let set = facts(&body);
+        let Some(Element::Fact(_, fact)) = set.get("g.a") else {
+            panic!("{unit}: no fact");
+        };
+        let same = value::Value::parse(&format!("1 {canonical}")).unwrap();
+        assert_eq!(fact.unit.as_ref().unwrap().expr, *same.unit(), "{unit}");
+    }
+    for wrong in ["Q", "", "3 V", "V at T_amb = 25 °C", "V typ 1 V"] {
+        let body = format!(
+            "group g label=\"G\" status=target {{ fact a label=\"A\" max=tbd unit=\"{wrong}\"; }}\n"
+        );
+        assert!(!read(&body).problems.is_empty(), "{wrong}");
     }
 }

@@ -28,3 +28,7 @@ All notable changes to glossator, newest first. The format follows [Keep a Chang
 - `glossator marks`: each line read, stale or unread, as JSON for editors (GLOSS-7).
 - `glossator status`: read, stale and unread lines per file and for the repository (GLOSS-8).
 - Neovim plugin: stamp or comment a selection, signs for read and stale lines, comments in quickfix (GLOSS-9).
+
+### Fixed
+
+- A stamp or comment whose first, last or only line was edited shows that line as changed (GLOSS-1).

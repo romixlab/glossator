@@ -101,10 +101,13 @@ fn check_references(set: &FactSet, all_ids_known: bool, problems: &mut Vec<Probl
         }
     }
     let mut links = Vec::with_capacity(texts.len());
+    let mut refers = Vec::with_capacity(texts.len());
     for marked in &texts {
         let mut linked = BTreeSet::new();
         let mut own = Vec::new();
+        let mut any = None;
         for reference in references(set, marked.text, problems) {
+            any = any.or(Some(reference.span));
             match markup::resolve(set, &reference) {
                 Ok(Target::Text(_)) => {
                     let name = (reference.id.as_str(), reference.field.as_str());
@@ -127,6 +130,7 @@ fn check_references(set: &FactSet, all_ids_known: bool, problems: &mut Vec<Probl
             }
         }
         links.push(own);
+        refers.push(any);
     }
     let circles = circles(&links);
     for circle in &circles.listed {
@@ -137,6 +141,36 @@ fn check_references(set: &FactSet, all_ids_known: bool, problems: &mut Vec<Probl
             "more circles of references than can be listed; the rest shows once these are mended";
         problems.push(set.problem(ProblemKind::Limit, span, message));
     }
+    if circles.listed.is_empty() {
+        for span in too_deep(&links, &refers, &circles.finished) {
+            let message = format!(
+                "this reference leads through more than {} texts",
+                markup::REFERENCE_DEPTH_MAX
+            );
+            problems.push(set.problem(ProblemKind::Limit, span, message));
+        }
+    }
+}
+
+/// The references with which a chain of texts gets longer than an export follows. `refers` holds the first reference
+/// of each text, and `finished` the texts in an order that has each one after all it refers to.
+fn too_deep(links: &[Vec<Link>], refers: &[Option<Span>], finished: &[usize]) -> Vec<Span> {
+    let mut depths = vec![0_usize; links.len()];
+    let mut found = Vec::new();
+    for &text in finished {
+        let Some(first) = refers[text] else { continue };
+        let (below, span) = links[text]
+            .iter()
+            .map(|link| (depths[link.target], link.span))
+            .max_by_key(|(depth, _)| *depth)
+            .unwrap_or((0, first));
+        depths[text] = below + 1;
+        // the texts above it are too deep because of it: one problem is enough
+        if below == markup::REFERENCE_DEPTH_MAX {
+            found.push(span);
+        }
+    }
+    found
 }
 
 /// The references in a text; marks that are wrong are reported, and do not hide the references beside them.
@@ -231,6 +265,8 @@ struct Circles {
     listed: Vec<Vec<(usize, Span)>>,
     /// The reference that closes the first circle over [`CIRCLE_STEPS_MAX`].
     more: Option<Span>,
+    /// The texts in the order the search left them; without a circle, each after all it refers to.
+    finished: Vec<usize>,
 }
 
 /// The circles among the texts: each is the texts on it with the reference that leads to the next one, the first
@@ -243,6 +279,7 @@ fn circles(links: &[Vec<Link>]) -> Circles {
     let mut found = Circles {
         listed: Vec::new(),
         more: None,
+        finished: Vec::with_capacity(links.len()),
     };
     let mut steps = 0;
     for start in 0..links.len() {
@@ -255,6 +292,7 @@ fn circles(links: &[Vec<Link>]) -> Circles {
         while let Some((text, followed)) = path.last_mut() {
             let Some(link) = links[*text].get(*followed) else {
                 visits[*text] = Visit::Done;
+                found.finished.push(*text);
                 path.pop();
                 continue;
             };
