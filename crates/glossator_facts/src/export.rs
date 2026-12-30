@@ -181,7 +181,7 @@ pub struct Conditions {
 pub struct Condition {
     /// The canonical text, `T_amb = 25 °C`.
     pub text: String,
-    /// The same text with the name's subscript taken apart.
+    /// The same text with the name's subscript taken apart, by the rule of notes.
     pub spans: Vec<TextSpan>,
     /// How the name and the value belong together.
     pub kind: ConditionKind,
@@ -1164,8 +1164,8 @@ fn push_condition(spans: &mut Vec<TextSpan>, condition: &value::Condition) {
         );
         return;
     };
-    let name = match name.split_once('_') {
-        Some((base, sub)) if !base.is_empty() && !sub.is_empty() => TextSpan::Subscript {
+    let name = match markup::subscript(name) {
+        Some((base, sub)) => TextSpan::Subscript {
             base: base.to_owned(),
             sub: sub.to_owned(),
         },

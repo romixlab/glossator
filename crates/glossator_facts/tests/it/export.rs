@@ -234,6 +234,18 @@ fn a_condition_has_its_name_and_value_apart() {
     );
 }
 
+/// Notes take only a one-letter symbol for a subscript, and conditions follow the same rule.
+#[test]
+fn a_condition_name_of_several_letters_stays_text() {
+    let fact = fact("fact a label=\"A\" max=\"1 V at f_SW = 1 MHz, load_step = 2 A\"");
+    let conditions = &fact["max"]["conditions"];
+    assert_eq!(conditions[0]["spans"][0]["kind"], "subscript");
+    assert_eq!(
+        conditions[1]["spans"],
+        json!([{"kind": "text", "text": "load_step = 2 A"}])
+    );
+}
+
 #[test]
 fn each_source_has_its_kind() {
     let fact = fact(
