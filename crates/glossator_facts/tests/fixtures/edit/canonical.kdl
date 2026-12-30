@@ -1,0 +1,23 @@
+// Lamp, revision A
+facts version=1 product="Lamp" rev="A" // header
+
+group abs label="Limits" status=target { // of the lamp
+    fact vin label="Input" min="-0.3 V" /* steady */ max="22 V" unsettled=#true // two
+
+    /* kept */ fact iin label="Current" max=tbd unit="A"
+    fact vout label="Output" \
+        typ="5 V" \ // nominal
+        max="5.5 V" {
+        note "see {abs.vin.max}"
+    } // out
+    /-fact old label="Old" max="1 V"
+    fact esd label="ESD" value="±6 kV" status=part-limit
+}
+table j1 label="J1" status=target {
+    column pin type=integer
+    column kind one-of="io gnd"
+    column use optional=#true
+    column v type=value optional=#true
+    row a pin=1 kind=io use="a \"b\""
+    row b pin=0x2 kind=gnd // ground
+}
