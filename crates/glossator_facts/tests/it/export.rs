@@ -475,7 +475,7 @@ fn a_circle_of_references_ends() {
     assert_eq!(problem(export(&checked)).kind, ProblemKind::Limit);
 }
 
-/// A note that leads through `count` texts, each inserting the next one.
+/// A chain of `count` texts, each inserting the next one, that starts at a note.
 fn chain(count: usize) -> Checked {
     let mut facts = format!("  fact t{count} label=\"T\" text=end\n");
     for n in 1..count {

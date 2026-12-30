@@ -1,9 +1,9 @@
 //! Changes to fact files that keep what a person wrote: one field set in place, or the whole file laid out anew.
 //!
-//! Nothing here writes to disk: [`set`] and [`format`] return the new text.
+//! Nothing here writes to disk: [`set`] and [`format()`] return the new text.
 //!
 //! [`set`] cuts the new value into the text at the places the KDL parser gives, so every other byte stays.
-//! [`format`] moves white space only: the file has the same strings, numbers and comments in the same order before
+//! [`format()`] moves white space only: the file has the same strings, numbers and comments in the same order before
 //! and after.
 
 use std::fmt;

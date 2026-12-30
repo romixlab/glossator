@@ -1,0 +1,3 @@
+[default.extend-words]
+# the current I_IN in test facts
+iin = "iin"
