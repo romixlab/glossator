@@ -4,7 +4,7 @@
 //! lines around it. To find the range in a newer version of the file, the stored line hashes are diffed against
 //! the file's line hashes (patience diff), the way `diff` aligns two versions of a file. Lines that still match
 //! are the range as it was; lines inside it that do not are new or changed since. Where its first or last line is
-//! gone, the line next to the range shows how far it reaches.
+//! gone, the nearest line around the range that is still there shows how far it reaches.
 
 use std::ops::Range;
 
@@ -178,6 +178,11 @@ impl Anchor {
         if range.is_empty() {
             return Err(Error::Anchor("an anchor without lines".to_owned()));
         }
+        if self.line == 0 {
+            return Err(Error::Anchor(
+                "an anchor at line 0; lines count from 1".to_owned(),
+            ));
+        }
         if let Some(at) = self.exact(&range, &before, &after, current) {
             return Ok(Location {
                 kept: (at + 1..=at + range.len()).collect(),
@@ -251,7 +256,7 @@ impl Anchor {
             return replaced(range.len(), from, until);
         };
         let (mut first, mut last) = (cluster[0], cluster[cluster.len() - 1]);
-        // An edge line that is gone was edited: the lines up to the neighbour stand in its place.
+        // An edge line that is gone was edited: the lines up to where the range began or ended stand in its place.
         if found[in_range.start] != Some(first)
             && let Some(from) = from
             && from < first
@@ -278,23 +283,30 @@ impl Anchor {
         }
     }
 
-    /// Where the range must begin and end (0-based, the end excluded) by the lines directly above and below it, each
-    /// `None` when that line is not found. A range at the file's edge has the edge for a neighbour.
+    /// Where the range begins and ends (0-based, the end excluded) by the nearest line above and below it that is
+    /// still there. Lines between that one and the range were edited too and count as one line each. The file's edge
+    /// stands in for a line where the kept context reaches it. `None` where nothing is left to go by.
     fn neighbours(
         &self,
         found: &[Option<usize>],
         in_range: &Range<usize>,
         current_len: usize,
     ) -> (Option<usize>, Option<usize>) {
-        let from = match in_range.start.checked_sub(1) {
-            Some(above) => found[above].map(|line| line + 1),
-            None => (self.line == 1).then_some(0),
-        };
-        let until = match found.get(in_range.end) {
-            Some(below) => *below,
-            // No line below was kept: the file ended here, unless the anchor keeps no context at all.
-            None => (in_range.start > 0).then_some(current_len),
-        };
+        let (above, below) = (&found[..in_range.start], &found[in_range.end..]);
+        let from = above
+            .iter()
+            .rev()
+            .enumerate()
+            .find_map(|(edited, line)| line.map(|line| line + 1 + edited))
+            .or_else(|| (self.line - 1 == above.len()).then_some(above.len()));
+        // Fewer lines kept below than above: the file ended there. A range that starts the file and has no line below
+        // is taken for the whole file; an anchor without context looks the same.
+        let ended = below.len() < above.len() || (self.line == 1 && below.is_empty());
+        let until = below
+            .iter()
+            .enumerate()
+            .find_map(|(edited, line)| line.map(|line| line.saturating_sub(edited)))
+            .or_else(|| ended.then(|| current_len.saturating_sub(below.len())));
         (from, until)
     }
 }
@@ -451,6 +463,49 @@ mod tests {
     }
 
     #[test]
+    fn an_edge_edited_together_with_its_neighbour_is_changed() {
+        for (edited, changed) in [(8..=9, 10), (13..=14, 14), (7..=9, 10), (13..=15, 14)] {
+            let loc = located(|g| g[edited].fill("edited".to_owned()));
+            assert_eq!(loc.span, Some((10, 14)));
+            assert_eq!(loc.changed, vec![changed]);
+        }
+        // one line, and both lines beside it
+        let f = file(50);
+        let a = Anchor::take(&f, 10, 10, 3).unwrap();
+        let mut g = f;
+        g[8..=10].fill("edited".to_owned());
+        let loc = a.locate(&line_hashes(&g)).unwrap();
+        assert_eq!(loc.span, Some((10, 10)));
+        assert_eq!(loc.changed, vec![10]);
+    }
+
+    #[test]
+    fn an_edge_edited_together_with_the_edge_of_the_file_is_changed() {
+        let f = file(5);
+        for (first, last, edited, changed) in [(2, 4, 0..=1, 2), (3, 4, 3..=4, 4)] {
+            let a = Anchor::take(&f, first, last, 3).unwrap();
+            let mut g = f.clone();
+            g[edited].fill("edited".to_owned());
+            let loc = a.locate(&line_hashes(&g)).unwrap();
+            assert_eq!(loc.span, Some((first, last)));
+            assert_eq!(loc.changed, vec![changed]);
+        }
+    }
+
+    #[test]
+    fn edited_edges_of_a_file_read_whole_are_changed() {
+        for (len, line) in [(5, 1), (5, 5), (1, 1)] {
+            let f = file(len);
+            let a = Anchor::take(&f, 1, len, 3).unwrap();
+            let mut g = f;
+            g[line - 1] = "edited".to_owned();
+            let loc = a.locate(&line_hashes(&g)).unwrap();
+            assert_eq!(loc.span, Some((1, len)));
+            assert_eq!(loc.changed, vec![line]);
+        }
+    }
+
+    #[test]
     fn lines_inserted_inside_are_changed() {
         let f = file(30);
         let a = Anchor::take(&f, 5, 8, 2).unwrap();
@@ -529,5 +584,8 @@ mod tests {
         let mut a = Anchor::take(&file(3), 1, 2, 1).unwrap();
         a.lines = "zz".to_owned();
         assert!(a.locate(&[]).is_err());
+        let mut a = Anchor::take(&file(3), 1, 2, 1).unwrap();
+        a.line = 0;
+        assert!(a.locate(&line_hashes(&file(3))).is_err());
     }
 }
