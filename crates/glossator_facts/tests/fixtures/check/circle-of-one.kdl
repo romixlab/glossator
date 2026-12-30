@@ -1,0 +1,5 @@
+// expect 4:32 circle: a circle of references: abs.a.text -> abs.a.text
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    fact a label="A" text="see {abs.a.text}"
+}

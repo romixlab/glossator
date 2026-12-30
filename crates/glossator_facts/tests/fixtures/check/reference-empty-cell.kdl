@@ -1,0 +1,7 @@
+// expect 6:28 reference: `use` of `j1.a` is empty
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column pin type=integer
+    column use optional=#true
+    row a pin=1 { note "is {j1.a.use}"; }
+}

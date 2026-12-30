@@ -1,0 +1,8 @@
+// expect 5:28 circle: abs.a.text -> abs.b.text -> abs.a.text
+// expect 7:28 circle: abs.c.text -> abs.c.text
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    fact a label="A" text="{abs.b.text}"
+    fact b label="B" text="{abs.a.text} {abs.c.text}"
+    fact c label="C" text="{abs.c.text}"
+}

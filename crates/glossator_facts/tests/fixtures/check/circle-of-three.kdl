@@ -1,0 +1,11 @@
+// expect 5:32 circle: a circle of references: abs.a.text -> j1.p.use -> abs.b.text -> abs.a.text
+facts version=1 product="Lamp" rev="A"
+group abs label="Ratings" status=target {
+    fact entry label="Entry" text="outside, {abs.b.text}"
+    fact a label="A" text="see {j1.p.use}, again {j1.p.use}"
+    fact b label="B" text="see {abs.a.text}"
+}
+table j1 label="J1" {
+    column use
+    row p use="see {abs.b.text}" { note "outside, {j1.p.use}"; }
+}

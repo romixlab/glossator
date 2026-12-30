@@ -1,0 +1,7 @@
+// expect 6:25 reference: `j1.a` has no `name`; it has pin, use
+facts version=1 product="Lamp" rev="A"
+table j1 label="J1" {
+    column pin type=integer
+    column use optional=#true
+    row a pin=1 use="is {j1.a.name}"
+}

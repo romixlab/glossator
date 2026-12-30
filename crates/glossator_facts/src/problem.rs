@@ -11,7 +11,7 @@ use crate::Span;
 pub enum ProblemKind {
     /// The file cannot be read, or is not UTF-8.
     File,
-    /// The file is not KDL 2.
+    /// The file is not KDL 2, or a mark in a note or text is not closed or not complete.
     Syntax,
     /// A size limit is passed.
     Limit,
@@ -35,6 +35,12 @@ pub enum ProblemKind {
     Dimension,
     /// Limits in the wrong order: min above typ, or typ above max.
     Order,
+    /// A reference to a fact, row or field that does not exist or is empty.
+    Reference,
+    /// Texts that insert each other in a circle.
+    Circle,
+    /// Something `tbd` or unsettled, where that is refused.
+    Open,
 }
 
 impl ProblemKind {
@@ -55,6 +61,9 @@ impl ProblemKind {
             Self::Value => "value",
             Self::Dimension => "dimension",
             Self::Order => "order",
+            Self::Reference => "reference",
+            Self::Circle => "circle",
+            Self::Open => "open",
         }
     }
 }
