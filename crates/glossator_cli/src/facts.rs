@@ -91,7 +91,7 @@ pub(crate) enum FactsCmd {
     },
     /// Change one field of a fact in its file; comments and layout stay.
     ///
-    /// Refused when the fact files would have problems after the change.
+    /// An empty value removes the field. Refused when the change brings a problem that was not there before.
     #[command(
         after_long_help = "Examples:\n  glossator facts set abs.vbus max \"24 V\"\n  glossator facts set abs.vbus min \"-0.3 V\"\n  glossator facts set abs.vbus status measured\n  glossator facts set j701.h0 name H0"
     )]
@@ -177,6 +177,10 @@ impl fmt::Display for Refusal {
                 "there is no fact `{id}`; is it `{}`?",
                 near.join("` or `")
             ),
+            // nothing is known of an element that is too broken for the model
+            Self::NoField(id, field, known) if known.is_empty() => {
+                write!(f, "`{id}` has no field `{field}`")
+            }
             Self::NoField(id, field, known) => {
                 write!(
                     f,
@@ -240,7 +244,8 @@ fn files(patterns: &[String]) -> Result<Vec<PathBuf>, Refusal> {
         let mut none = true;
         for path in found {
             let path = path.map_err(Refusal::Walk)?;
-            if !path.is_file() {
+            // a link to nothing goes on to the reader, which says that the file cannot be read
+            if path.exists() && !path.is_file() {
                 continue;
             }
             none = false;
@@ -731,6 +736,10 @@ fn show_references(out: &mut impl Write, set: &FactSet, element: Element<'_>) ->
             &format!("{} = {target}", reference_text(&reference)),
         )?;
     }
+    if matches!(element, Element::Group(_) | Element::Table(_)) {
+        // a reference names a fact or a row, never what is around it
+        return Ok(());
+    }
     let id = id_of(element);
     let mut none = true;
     for other in elements(set) {
@@ -816,7 +825,8 @@ fn export_all(out: &mut impl Write, file: Option<&Path>) -> Result<ExitCode, Fai
         return Ok(ExitCode::FAILURE);
     }
     let document = export(&checked).map_err(|e| Refusal::Export(Box::new(e)))?;
-    let json = format!("{}\n", document.to_json().trim_end());
+    // the output stream drops a bare U+007F, which JSON allows in a string: escaped, it arrives on stdout too
+    let json = format!("{}\n", document.to_json().trim_end()).replace('\u{7f}', "\\u007f");
     let (Some(file), Some(target)) = (file, target) else {
         out.write_all(json.as_bytes())?;
         return Ok(ExitCode::SUCCESS);
@@ -871,11 +881,23 @@ fn set(out: &mut impl Write, id: &str, field: &str, value: &str) -> Result<ExitC
     };
     let file = &set.files[edit.file.0];
     let path = printable(&file.path.display().to_string());
+    let (id, value) = (paint(ID, id), printable(value));
+    // an empty value takes the field away
+    let removes = value.trim().is_empty();
     if edit.text == file.text {
-        writeln!(out, "{} {field} is that already", paint(ID, id))?;
+        let state = if removes {
+            format!("{id} has no {field}")
+        } else {
+            format!("{id} {field} is that already")
+        };
+        writeln!(out, "{state}")?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    replace(&file.path, &edit.text)?;
+    if removes {
+        writeln!(out, "removed {field} of {id} in {path}")?;
     } else {
-        replace(&file.path, &edit.text)?;
-        writeln!(out, "set {} {field} to {value} in {path}", paint(ID, id))?;
+        writeln!(out, "set {id} {field} to {value} in {path}")?;
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -975,13 +997,14 @@ fn write_new(path: &Path, like: &Path, text: &str) -> std::io::Result<()> {
 
 /// Stamps the lines of the fact, group, table or row that `target` names.
 pub(crate) fn stamp(out: &mut impl Write, target: &Path) -> Result<ExitCode, Fail> {
-    let is_file = target.exists();
+    let is_file = target.is_file();
     let needs_lines = || Refusal::NeedsLines(target.to_path_buf());
     let Some(id) = target.to_str() else {
         return Err(needs_lines().into());
     };
     let reading = match read() {
-        Err(Fail::Facts(Refusal::NotConfigured)) if is_file => return Err(needs_lines().into()),
+        // whatever is wrong with the settings of the fact files, this names another file
+        Err(Fail::Facts(_)) if is_file => return Err(needs_lines().into()),
         reading => reading?,
     };
     let set = &reading.set;
@@ -1112,6 +1135,14 @@ fn values(element: Element<'_>, field: &str) -> Offers {
             .map(|status| (status.word().to_owned(), status_meaning(status).to_owned()))
             .to_vec();
     }
+    if field == "unsettled" {
+        return [
+            ("true", "written but not decided"),
+            ("false", "decided; removes the mark"),
+        ]
+        .map(|(word, meaning)| (word.to_owned(), meaning.to_owned()))
+        .to_vec();
+    }
     let owed = (OWED.to_owned(), "still owed".to_owned());
     if let Element::Row(table, _) = element
         && let Some(column) = table.columns.iter().find(|c| c.name.value == field)
@@ -1125,7 +1156,7 @@ fn values(element: Element<'_>, field: &str) -> Offers {
         .into_iter()
         .map(|now| (now, "as it is now".to_owned()))
         .collect();
-    if !matches!(field, "label" | "unit" | "unsettled") {
+    if !matches!(field, "label" | "unit") {
         offers.push(owed);
     }
     offers
@@ -1151,25 +1182,25 @@ mod tests {
         excerpt(text, Span { file, start, end })
     }
 
-    fn pair(line: &str, mark: &str) -> Option<(String, String)> {
-        Some((line.to_owned(), mark.to_owned()))
+    fn pair(line: &str, mark: &str) -> (String, String) {
+        (line.to_owned(), mark.to_owned())
     }
 
     #[test]
     fn the_mark_stands_under_the_place() {
         assert_eq!(
             marked("one\ntwo three\n", 8, 13),
-            pair("two three", "    ^^^^^")
+            Some(pair("two three", "    ^^^^^"))
         );
-        assert_eq!(marked("\tab\n", 2, 3), pair("\tab", "\t ^"));
-        assert_eq!(marked("é=x\n", 3, 4), pair("é=x", "  ^"));
-        assert_eq!(marked("\u{feff}ab\r\n", 4, 5), pair("ab", " ^"));
+        assert_eq!(marked("\tab\n", 2, 3), Some(pair("\tab", "\t ^")));
+        assert_eq!(marked("é=x\n", 3, 4), Some(pair("é=x", "  ^")));
+        assert_eq!(marked("\u{feff}ab\r\n", 4, 5), Some(pair("ab", " ^")));
     }
 
     #[test]
     fn a_mark_ends_with_its_line_and_is_never_empty() {
-        assert_eq!(marked("ab {\n}\n", 3, 6), pair("ab {", "   ^"));
-        assert_eq!(marked("ab\n", 2, 2), pair("ab", "  ^"));
+        assert_eq!(marked("ab {\n}\n", 3, 6), Some(pair("ab {", "   ^")));
+        assert_eq!(marked("ab\n", 2, 2), Some(pair("ab", "  ^")));
         assert_eq!(marked("", 0, 0), None);
         assert_eq!(marked("a\n\nb", 2, 2), None);
     }
@@ -1177,6 +1208,6 @@ mod tests {
     #[test]
     fn control_characters_do_not_reach_the_terminal() {
         assert_eq!(printable("a\u{1b}[31m\nb"), "a\u{fffd}[31m b");
-        assert_eq!(marked("a\u{1b}b", 0, 1), pair("a\u{fffd}b", "^"));
+        assert_eq!(marked("a\u{1b}b", 0, 1), Some(pair("a\u{fffd}b", "^")));
     }
 }
