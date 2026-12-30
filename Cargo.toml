@@ -12,6 +12,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 glossator = { path = "crates/glossator", version = "0.1.0" }
+glossator_facts = { path = "crates/glossator_facts", version = "0.1.0" }
 
 anstream = { version = "1", default-features = false, features = ["auto"] }
 anstyle = { version = "1", default-features = false }
@@ -25,6 +26,8 @@ clap = { version = "4.6", default-features = false, features = [
   "color",
   "wrap_help",
 ] }
+clap_complete = { version = "4.6", default-features = false, features = ["unstable-dynamic"] }
+glob = { version = "0.3", default-features = false }
 jiff = { version = "1", default-features = false, features = ["std"] }
 kdl = { version = "6.7", default-features = false, features = ["span"] }
 serde = { version = "1", default-features = false, features = [
@@ -33,7 +36,7 @@ serde = { version = "1", default-features = false, features = [
 ] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 sha2 = { version = "0.10", default-features = false, features = ["std"] }
-si_dynamic = { git = "https://github.com/romixlab/napier", branch = "s/30dec2026-si-values", default-features = false }
+si_dynamic = { git = "https://github.com/romixlab/napier", default-features = false }
 similar = { version = "3", default-features = false }
 ssh-key = { version = "0.6", default-features = false, features = [
   "std",

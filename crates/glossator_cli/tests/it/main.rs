@@ -6,6 +6,8 @@
 )]
 #![expect(clippy::format_collect, reason = "test fixtures, built once per test")]
 
+mod facts;
+
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 

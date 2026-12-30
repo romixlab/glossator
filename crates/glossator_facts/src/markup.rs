@@ -255,7 +255,7 @@ fn plain(text: &str, pieces: &mut Vec<Piece>) {
 }
 
 /// The two parts of a word like `V_IH`.
-fn subscript(word: &str) -> Option<(&str, &str)> {
+pub(crate) fn subscript(word: &str) -> Option<(&str, &str)> {
     let (base, sub) = word.split_once('_')?;
     let mut symbol = base.strip_prefix('Δ').unwrap_or(base).chars();
     let one_letter = symbol.next().is_some_and(char::is_alphabetic) && symbol.next().is_none();

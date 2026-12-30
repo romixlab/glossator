@@ -13,8 +13,8 @@ glossator marks what a person has read in a git repository. It keeps signed proo
 | Path | What |
 |---|---|
 | `crates/glossator` | library: `anchor` (line hashes, relocation by patience diff), `stamp` (signed records), `sign` (SSHSIG, allowed signers), `comment` (local events), `marks` (per-line state), `config`, `repo` |
-| `crates/glossator_cli` | binary `glossator`: `main.rs` (clap, commands), `report.rs` (comment ls, status, verify) |
-| `crates/glossator_facts` | library for fact files, on its own: `model`, `reader` (KDL to model, all problems), `place` (spans, lines), `value` (the only caller of `si_dynamic`); a new error gets a file in `tests/fixtures/broken` |
+| `crates/glossator_cli` | binary `glossator`: `main.rs` (clap, commands), `report.rs` (comment ls, status, verify), `facts.rs` (the facts commands) |
+| `crates/glossator_facts` | library for fact files, on its own: `model`, `reader` (KDL to model, all problems), `place` (spans, lines), `value` (reads through `si_dynamic`), `markup`, `check`, `export` (format: `docs/export.md`), `edit`; a new error gets a file in `tests/fixtures/broken` |
 | `nvim/lua/glossator/init.lua` | Neovim plugin, Lua; calls the binary, keeps no state of its own |
 | `nvim/tests/smoke.lua` | headless plugin check, run by the CLI's integration tests |
 | `deploy/binkeep.toml` | the binkeep set `just install` uses |
@@ -40,7 +40,7 @@ Rust for everything but the plugin. The plugin is Lua because Neovim plugins are
 
 ## Conventions
 
-- Library code returns `glossator::Error`; it never prints. The binary prints in `main.rs` and `report.rs` only.
+- Library code returns `glossator::Error`; it never prints. The binary prints in `main.rs`, `report.rs` and `facts.rs` only.
 - Tests drive the real binary in a scratch repository with its own HOME, XDG folders and SSH key (`crates/glossator_cli/tests/it`). A missing `ssh-keygen`, `git` or `nvim` makes a test print `skipped: X missing`.
 - Commits: `type(scope): change`, a `Tested:` line in the body.
 - Versions: `perch release`; a landing alone never changes the version.

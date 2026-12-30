@@ -6,10 +6,10 @@ use crate::ProblemKind;
 
 /// Why the text is not given to the parser, and the byte it is about.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Refusal {
-    pub(super) kind: ProblemKind,
-    pub(super) at: usize,
-    pub(super) message: String,
+pub(crate) struct Refusal {
+    pub(crate) kind: ProblemKind,
+    pub(crate) at: usize,
+    pub(crate) message: String,
 }
 
 /// Checks that blocks and comments nest at most [`NESTING_MAX`] deep and that strings and comments are closed.
@@ -57,7 +57,7 @@ fn not_closed(at: usize, what: &str) -> Refusal {
 }
 
 /// Length of the quoted string `rest` starts with; `None` when it does not end.
-fn quoted(rest: &str) -> Option<usize> {
+pub(crate) fn quoted(rest: &str) -> Option<usize> {
     let long = rest.starts_with("\"\"\"");
     let quote = if long { "\"\"\"" } else { "\"" };
     let mut at = quote.len();
@@ -84,7 +84,7 @@ fn quoted(rest: &str) -> Option<usize> {
 }
 
 /// Length of what the `#` at the start of `rest` begins: a raw string, or only the marks of a keyword.
-fn raw(rest: &str) -> Option<usize> {
+pub(crate) fn raw(rest: &str) -> Option<usize> {
     let marks = rest.len() - rest.trim_start_matches('#').len();
     let body = &rest[marks..];
     let quote = if body.starts_with("\"\"\"") {
@@ -103,7 +103,7 @@ fn raw(rest: &str) -> Option<usize> {
 }
 
 /// Length of the block comment `rest` starts with; `start` is its place in the file.
-fn comment(rest: &str, start: usize) -> Result<usize, Refusal> {
+pub(crate) fn comment(rest: &str, start: usize) -> Result<usize, Refusal> {
     let mut depth = 0_usize;
     let mut at = 0;
     while let Some(next) = rest[at..].find(['/', '*']) {

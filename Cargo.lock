@@ -391,6 +391,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+
+[[package]]
 name = "glossator"
 version = "0.1.0"
 dependencies = [
@@ -412,7 +418,10 @@ dependencies = [
  "anstream",
  "anstyle",
  "clap",
+ "clap_complete",
+ "glob",
  "glossator",
+ "glossator_facts",
  "jiff",
  "serde",
  "serde_json",
@@ -426,6 +435,9 @@ name = "glossator_facts"
 version = "0.1.0"
 dependencies = [
  "kdl",
+ "serde",
+ "serde_json",
+ "sha2",
  "si_dynamic",
  "tempfile",
 ]
@@ -995,7 +1007,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "si_dynamic"
 version = "0.3.0"
-source = "git+https://github.com/romixlab/napier?branch=s%2F30dec2026-si-values#66c874e73c28d9dc6070cbffa05f693ec9e07db5"
+source = "git+https://github.com/romixlab/napier#ee4ba9eded00849fce320ced6af25fd595013c26"
 dependencies = [
  "dashu-int",
  "dashu-ratio",

@@ -7,14 +7,20 @@
 //! Numbers and conditions are read by `si_dynamic`, through [`value`] alone: exact, with their units.
 //!
 //! The reader finds what is wrong inside one node, and ids declared twice. What needs the facts beside each other
-//! (a reference to another fact, a circle of references) is not looked at here.
+//! (a reference to another fact, a circle of references) is found by [`check::check`]. A checked set becomes one JSON
+//! document in [`export`], and [`edit`] changes one field or the layout of a file.
 
+pub mod check;
+pub mod edit;
+pub mod export;
+pub mod markup;
 pub mod model;
 mod place;
 mod problem;
 mod reader;
 pub mod value;
 
+pub use check::{Checked, Open, OpenFacts, OpenKind, check};
 pub use model::FactSet;
 pub use place::{FileIndex, Span, Text};
 pub use problem::{Problem, ProblemKind};

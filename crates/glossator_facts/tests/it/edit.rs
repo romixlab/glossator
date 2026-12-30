@@ -398,7 +398,7 @@ fn a_text_with_kdl_in_it_stays_one_text() {
         "y\" min=\"1 V",
         "\\",
         "a\nb",
-        "*/ // } ;",
+        "*/ // `}` ;",
         "#true",
         "\u{2028}\u{feff}",
     ] {

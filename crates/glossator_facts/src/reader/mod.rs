@@ -3,7 +3,7 @@
 mod details;
 mod fact;
 mod node;
-mod scan;
+pub(crate) mod scan;
 mod table;
 
 use std::fs::File;
