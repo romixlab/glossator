@@ -362,7 +362,7 @@ pub enum TextSpan {
         /// What it says, without formatting; `tbd` where it is owed.
         text: String,
         /// What it says, in pieces.
-        spans: Vec<TextSpan>,
+        spans: Vec<Self>,
     },
 }
 
